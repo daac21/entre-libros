@@ -1,0 +1,67 @@
+[gd_scene format=3 uid="uid://b0hv80smblt7c"]
+
+[ext_resource type="Script" uid="uid://c77fwfh7dqq0y" path="res://scripts/core/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control" unique_id=2136941498]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="." unique_id=249565185]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.11, 0.08, 0.18, 1)
+
+[node name="Center" type="CenterContainer" parent="." unique_id=1790990543]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Center" unique_id=1293698402]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Center/Box" unique_id=1916533108]
+layout_mode = 2
+theme_override_font_sizes/font_size = 64
+text = "ENTRE LIBROS"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/Box" unique_id=1679417202]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "El Bosque de las Páginas Perdidas"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Center/Box" unique_id=1246408678]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+
+[node name="BtnNew" type="Button" parent="Center/Box" unique_id=570101475]
+custom_minimum_size = Vector2(360, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Nueva aventura"
+
+[node name="BtnContinue" type="Button" parent="Center/Box" unique_id=204553026]
+custom_minimum_size = Vector2(360, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Continuar"
+
+[node name="BtnQuit" type="Button" parent="Center/Box" unique_id=121927218]
+custom_minimum_size = Vector2(360, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Salir"

@@ -1,0 +1,42 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/worlds/library_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/worlds/library_decor.gd" id="2_decor"]
+[ext_resource type="Script" path="res://scripts/characters/player_controller.gd" id="3_ctrl"]
+[ext_resource type="PackedScene" path="res://scenes/characters/juli.tscn" id="4_juli"]
+[ext_resource type="PackedScene" path="res://scenes/characters/candy.tscn" id="5_candy"]
+[ext_resource type="PackedScene" path="res://scenes/objects/magic_book.tscn" id="6_book"]
+[ext_resource type="PackedScene" path="res://scenes/objects/collar.tscn" id="7_collar"]
+
+[sub_resource type="RectangleShape2D" id="Trig"]
+size = Vector2(60, 900)
+
+[node name="Library" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Decor" type="Node2D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Book" parent="." instance=ExtResource("6_book")]
+position = Vector2(2450, 640)
+
+[node name="Collar" parent="." instance=ExtResource("7_collar")]
+position = Vector2(2380, 640)
+
+[node name="CandyTrigger" type="Area2D" parent="."]
+position = Vector2(2000, 360)
+collision_layer = 0
+collision_mask = 4
+
+[node name="Shape" type="CollisionShape2D" parent="CandyTrigger"]
+shape = SubResource("Trig")
+
+[node name="Candy" parent="." instance=ExtResource("5_candy")]
+position = Vector2(2250, 640)
+
+[node name="Juli" parent="." instance=ExtResource("4_juli")]
+position = Vector2(200, 640)
+
+[node name="PlayerController" type="Node" parent="."]
+script = ExtResource("3_ctrl")
+character_path = NodePath("../Juli")

@@ -1,0 +1,25 @@
+{
+	"intro": [
+		"Juli: Ya es de noche en la biblioteca... ¿dónde se metió Candy?",
+		"Juli: Escucho sus patitas al fondo. Voy a buscarla."
+	],
+	"candy_near_book": [
+		"Juli: ¡Candy! ¿Qué haces junto a ese libro?",
+		"Candy: ¡Guau!",
+		"Juli: ¡Espera, no lo toques!"
+	],
+	"candy_gone": [
+		"Juli: ¡Candy! ... ¿A dónde te llevó?",
+		"Juli: Dejó caer su collar. Tengo que encontrarla."
+	],
+	"collar": [
+		"Juli: Su collar... todavía está tibio.",
+		"Juli: Aguanta, Candy. Ya voy por ti."
+	],
+	"book_locked": [
+		"Juli: No me iré sin el collar de Candy."
+	],
+	"book_open": [
+		"Juli: Las páginas... ¡me están llamando!"
+	]
+}
