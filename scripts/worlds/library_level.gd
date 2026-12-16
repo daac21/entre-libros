@@ -1,32 +1,20 @@
-extends Node2D
+extends "res://scripts/worlds/level_base.gd"
 ## Biblioteca (Misión 1: "El libro desconocido").
 ## Flujo: intro -> Juli llega al fondo -> Candy corre al libro y desaparece ->
 ## Juli recoge el collar -> toca el libro -> portal al bosque.
 
 const QUEST_ID := "m1_libro_desconocido"
 const NEXT_QUEST_ID := "m2_bosque_extrano"
-const DIALOGUE_FILE := "biblioteca"
-const FOREST_SCENE := "res://scenes/worlds/forest_placeholder.tscn"
-const MENU_SCENE := "res://scenes/menus/main_menu.tscn"
+const FOREST_SCENE := "res://scenes/worlds/forest.tscn"
 
-const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
-const DialogueBoxScript := preload("res://scripts/ui/dialogue_box.gd")
-
-@onready var juli: Node = $Juli
 @onready var candy: Node = $Candy
 @onready var book: Node = $Book
 @onready var collar: Node = $Collar
 @onready var trigger: Area2D = $CandyTrigger
-@onready var decor: Node = $Decor
-
-var dialogue: CanvasLayer
-var touch: CanvasLayer
-var objective: Label
-var fade: ColorRect
-var _busy := false
 
 
 func _ready() -> void:
+	dialogue_file = "biblioteca"
 	GameState.current_world = "biblioteca"
 	QuestManager.start_quest(QUEST_ID)
 	_build_ui()
@@ -40,61 +28,6 @@ func _ready() -> void:
 		juli.control_enabled = false
 		await _say("intro")
 		juli.control_enabled = true
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("menu"):
-		_on_menu()
-
-
-# ---------- Construcción ----------
-
-func _build_ui() -> void:
-	touch = TouchControlsScript.new()
-	add_child(touch)
-	dialogue = DialogueBoxScript.new()
-	add_child(dialogue)
-	dialogue.opened.connect(touch.hide)
-	dialogue.closed.connect(touch.show)
-
-	var hud := CanvasLayer.new()
-	hud.layer = 5
-	add_child(hud)
-	objective = Label.new()
-	objective.position = Vector2(24, 16)
-	objective.add_theme_font_size_override("font_size", 26)
-	objective.add_theme_color_override("font_outline_color", Color.BLACK)
-	objective.add_theme_constant_override("outline_size", 8)
-	hud.add_child(objective)
-	var menu_btn := Button.new()
-	menu_btn.text = "Menú"
-	menu_btn.focus_mode = Control.FOCUS_NONE
-	menu_btn.add_theme_font_size_override("font_size", 24)
-	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	menu_btn.offset_left = -150
-	menu_btn.offset_right = -20
-	menu_btn.offset_top = 16
-	menu_btn.offset_bottom = 72
-	menu_btn.pressed.connect(_on_menu)
-	hud.add_child(menu_btn)
-
-	var fade_layer := CanvasLayer.new()
-	fade_layer.layer = 30
-	add_child(fade_layer)
-	fade = ColorRect.new()
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fade.color = Color(1, 1, 1, 0)
-	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fade_layer.add_child(fade)
-
-
-func _setup_camera() -> void:
-	var cam: Camera2D = juli.get_node("Camera2D")
-	cam.limit_left = 0
-	cam.limit_right = int(decor.W)
-	cam.limit_top = 0
-	cam.limit_bottom = int(decor.H)
-	cam.make_current()
 
 
 func _restore_state() -> void:
@@ -111,16 +44,6 @@ func _restore_state() -> void:
 		_set_objective("Busca a Candy (sigue hacia la derecha)")
 
 
-func _set_objective(text: String) -> void:
-	objective.text = "Objetivo: " + text
-
-
-func _say(key: String) -> void:
-	await dialogue.say(DialogueManager.get_lines(DIALOGUE_FILE, key))
-
-
-# ---------- Eventos ----------
-
 func _on_trigger(body: Node) -> void:
 	if body != juli or GameState.get_flag("candy_vanished"):
 		return
@@ -128,14 +51,12 @@ func _on_trigger(body: Node) -> void:
 	juli.control_enabled = false
 	await _say("candy_near_book")
 
-	# Candy corre hacia el libro
 	candy.input_dir = 1.0
 	while candy.position.x < book.position.x - 60.0:
 		await get_tree().physics_frame
 	candy.input_dir = 0.0
 	await get_tree().create_timer(0.4).timeout
 
-	# El libro la atrapa
 	book.flash()
 	await get_tree().create_timer(0.5).timeout
 	candy.set_physics_process(false)
@@ -187,8 +108,3 @@ func _on_book(_by: Node) -> void:
 	GameState.current_world = "bosque_paginas_perdidas"
 	SaveSystem.save_game()
 	get_tree().change_scene_to_file(FOREST_SCENE)
-
-
-func _on_menu() -> void:
-	SaveSystem.save_game()
-	get_tree().change_scene_to_file(MENU_SCENE)

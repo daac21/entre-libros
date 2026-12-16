@@ -1,0 +1,19 @@
+{
+	"intro": [
+		"Juli: ¿Dónde estoy? Estos árboles... sus hojas son páginas.",
+		"Juli: Huellas moradas. Candy pasó por aquí. ¡La encontraré!"
+	],
+	"piedra": [
+		"Juli: Una piedra tallada con un símbolo: un libro abierto con tres líneas.",
+		"Juli: Quizá importe más adelante."
+	],
+	"letrero": [
+		"Juli: «Puente de las Palabras». Está roto.",
+		"Juli: Si salto entre esas piedras, quizá pueda cruzar."
+	],
+	"gate": [
+		"Juli: Una puerta antigua con un sello brillante.",
+		"Juli: Está cerrada. Faltan fragmentos de página para abrirla.",
+		"Juli: Los buscaré. Candy, resiste."
+	]
+}

@@ -3,7 +3,7 @@ extends Node
 
 const WORLD_SCENES := {
 	"biblioteca": "res://scenes/library/library.tscn",
-	"bosque_paginas_perdidas": "res://scenes/worlds/forest_placeholder.tscn",
+	"bosque_paginas_perdidas": "res://scenes/worlds/forest.tscn",
 }
 
 var unlocked_worlds: Array = ["biblioteca"]
