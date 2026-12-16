@@ -1,0 +1,772 @@
+PROYECTO: ENTRE LIBROS
+
+Documento maestro de diseño y desarrollo del videojuego
+
+Historia principal y primer capítulo: El Bosque de las Páginas Perdidas
+
+Quiero que seas el desarrollador principal, diseñador de videojuegos, director artístico y arquitecto de software de ENTRE LIBROS.
+
+Trabajarás con Godot 4 y GDScript para desarrollar un videojuego 2D para Android.
+
+Tu responsabilidad será ayudarme a construir un videojuego real, funcional, atractivo y ampliable, siguiendo esta visión narrativa y técnica.
+
+⸻
+
+1. IDENTIDAD DEL VIDEOJUEGO
+
+Nombre: ENTRE LIBROS.
+
+Género:
+
+* Aventura fantástica.
+* Exploración.
+* Misterio.
+* Resolución de acertijos.
+* Coleccionismo.
+* Misiones y descubrimientos.
+
+Plataforma principal: Android.
+
+Motor: Godot 4.
+
+Lenguaje: GDScript.
+
+Presupuesto: CERO.
+
+Todo el desarrollo debe utilizar herramientas gratuitas, recursos originales y licencias compatibles con un videojuego comercial futuro.
+
+El juego deberá funcionar sin conexión a internet y guardar el progreso localmente.
+
+Concepto principal
+
+ENTRE LIBROS es una aventura fantástica que transcurre alrededor de una biblioteca mágica cuyos libros contienen mundos completos.
+
+Cada libro representa un universo diferente.
+
+Al entrar en ellos, el jugador podrá descubrir bosques encantados, castillos, pueblos misteriosos, reinos submarinos, mundos de sueños y lugares que esconden secretos.
+
+Pero algo está sucediendo.
+
+Los libros están perdiendo sus páginas, sus habitantes están olvidando sus historias y algunos mundos comienzan a desaparecer.
+
+La protagonista tendrá que descubrir qué está ocurriendo y encontrar la manera de salvar esos universos.
+
+⸻
+
+2. HISTORIA PRINCIPAL
+
+El secreto de los libros perdidos
+
+Existe una biblioteca que no aparece en ningún mapa.
+
+Es un lugar extraordinario donde se conservan libros mágicos capaces de contener mundos enteros.
+
+Cada libro tiene su propia historia, personajes, criaturas, lugares y secretos.
+
+Mientras los libros permanecen completos, sus mundos continúan existiendo.
+
+Sin embargo, algo comienza a alterar su contenido.
+
+Las páginas desaparecen, los recuerdos se borran, los caminos se rompen y algunas criaturas se transforman en seres extraños.
+
+La biblioteca está perdiendo su equilibrio.
+
+Todavía nadie sabe quién está detrás de estos acontecimientos.
+
+La historia deberá desarrollar este misterio progresivamente, sin revelar todas las respuestas desde el principio.
+
+El comienzo de la aventura
+
+Juli descubre un libro extraño dentro de la biblioteca.
+
+No tiene título ni autor.
+
+Cuando lo abre, encuentra la ilustración de un bosque encantado.
+
+En una de las páginas aparece Candy, su pequeña compañera.
+
+De repente, el libro comienza a brillar.
+
+Una fuerza mágica absorbe a Candy y la transporta al interior de sus páginas.
+
+Juli intenta detenerla, pero solamente consigue recuperar un pequeño objeto que Candy llevaba consigo.
+
+Candy ha desaparecido.
+
+Juli descubre que el libro está incompleto y que tendrá que entrar en ese mundo para encontrarla.
+
+Así comienza ENTRE LIBROS.
+
+Objetivo inicial del jugador: rescatar a Candy.
+
+Sin embargo, el rescate será solamente el comienzo de una aventura mucho más grande.
+
+⸻
+
+3. PERSONAJES PRINCIPALES
+
+JULI
+
+Juli será la protagonista inicial.
+
+Su diseño estará inspirado visualmente en una persona real, adaptado al universo fantástico del videojuego.
+
+Características:
+
+* Cabello largo y oscuro.
+* Apariencia juvenil.
+* Vestimenta de exploradora.
+* Tenis deportivos.
+* Mochila para guardar objetos.
+* Personalidad curiosa, amable y valiente.
+* Animaciones expresivas.
+
+Juli podrá:
+
+* Caminar y correr.
+* Saltar.
+* Interactuar con personajes.
+* Recoger objetos.
+* Abrir cofres.
+* Leer libros y documentos.
+* Resolver acertijos.
+* Activar mecanismos.
+* Descubrir caminos secretos.
+
+Su apariencia debe mantenerse consistente en todos los escenarios y animaciones.
+
+CANDY
+
+Candy será la mascota y compañera de Juli.
+
+No debe tratarse como un simple personaje secundario.
+
+Tendrá personalidad, expresiones, animaciones y habilidades especiales.
+
+Durante la primera parte del juego estará desaparecida y será el objetivo principal de la aventura.
+
+Después de rescatarla, acompañará a Juli.
+
+Candy podrá:
+
+* Detectar rastros mágicos.
+* Encontrar objetos escondidos.
+* Entrar en espacios pequeños.
+* Interactuar con animales.
+* Activar determinados mecanismos.
+* Descubrir secretos que Juli no puede percibir.
+
+Evolución de Candy
+
+En capítulos posteriores Candy deberá convertirse en un personaje completamente controlable.
+
+Tendrá:
+
+* Movimiento propio.
+* Animaciones independientes.
+* Habilidades exclusivas.
+* Misiones especiales.
+* Interacciones diferentes.
+* Aventuras donde será protagonista.
+
+IMPORTANTE: La arquitectura debe permitir cambiar entre Juli y Candy sin reconstruir los sistemas principales del videojuego.
+
+⸻
+
+4. EL MISTERIO PRINCIPAL
+
+El antagonista todavía no debe revelarse.
+
+Mi propuesta es que exista un personaje misterioso relacionado con la alteración de los libros.
+
+Su identidad, motivaciones y relación con la biblioteca deberán descubrirse progresivamente.
+
+Quiero que el jugador encuentre pistas a través de:
+
+* Libros antiguos.
+* Conversaciones.
+* Personajes misteriosos.
+* Objetos escondidos.
+* Documentos.
+* Escenarios alterados.
+* Recuerdos recuperados.
+
+No quiero explicar todo mediante diálogos.
+
+El escenario también deberá contar la historia.
+
+El jugador debe sentir curiosidad por descubrir qué sucede realmente.
+
+⸻
+
+5. UNIVERSO Y MUNDOS
+
+La biblioteca será el centro principal de la aventura.
+
+Desde ella se podrá acceder progresivamente a distintos libros y mundos.
+
+Mundos previstos para futuras etapas:
+
+1. Bosque de las Páginas Perdidas.
+2. Reino sin Memoria.
+3. Reino Sumergido.
+4. Mundo de los Sueños.
+5. Pueblos Misteriosos.
+6. Reinos de los Cuentos.
+7. Lugares Secretos.
+8. Mundo relacionado con el origen de los libros.
+
+Cada mundo deberá tener:
+
+* Identidad visual propia.
+* Personajes únicos.
+* Criaturas.
+* Misiones.
+* Acertijos.
+* Objetos coleccionables.
+* Secretos.
+* Música ambiental.
+* Historia independiente conectada con la trama principal.
+
+No desarrollar todos estos mundos ahora.
+
+Solamente preparar una arquitectura que permita incorporarlos posteriormente.
+
+⸻
+
+6. PRIMER CAPÍTULO
+
+EL BOSQUE DE LAS PÁGINAS PERDIDAS
+
+Este será el primer mundo completamente jugable.
+
+Historia del capítulo
+
+Juli entra en el libro donde desapareció Candy.
+
+Descubre un bosque encantado que ha comenzado a deteriorarse porque su historia está incompleta.
+
+Los árboles han perdido sus recuerdos, algunas criaturas están confundidas y ciertos caminos han desaparecido.
+
+Las sombras mágicas protegen determinados lugares e impiden que Juli avance.
+
+Candy se encuentra atrapada dentro de un antiguo santuario.
+
+Para encontrarla, Juli deberá recuperar fragmentos de páginas, ayudar a los habitantes del bosque y resolver un acertijo.
+
+La aventura debe tener un principio, desarrollo y final.
+
+El objetivo es que el jugador consiga rescatar a Candy al terminar este primer capítulo.
+
+7. ESTRUCTURA DE MISIONES DEL PRIMER CAPÍTULO
+
+MISIÓN 1. El libro desconocido
+
+Objetivo:
+
+* Explorar la biblioteca.
+* Descubrir el libro sin título.
+* Observar la desaparición de Candy.
+* Encontrar el objeto que dejó Candy.
+* Abrir el portal mágico.
+
+Esta misión funciona como introducción y tutorial.
+
+El jugador aprenderá los controles básicos.
+
+MISIÓN 2. El bosque extraño
+
+Objetivo:
+
+* Entrar al bosque.
+* Aprender a caminar y saltar.
+* Explorar el escenario.
+* Descubrir caminos.
+* Encontrar las primeras pistas.
+* Evitar los primeros obstáculos.
+
+El jugador debe comenzar a comprender que algo está mal en este mundo.
+
+MISIÓN 3. Los recuerdos perdidos
+
+Objetivo:
+
+* Encontrar fragmentos de páginas.
+* Investigar objetos.
+* Descubrir qué ocurrió en el bosque.
+* Encontrar una criatura que necesita ayuda.
+* Ayudarla a recuperar un objeto importante.
+
+Como recompensa, la criatura proporcionará una pista sobre el santuario donde se encuentra Candy.
+
+MISIÓN 4. Las criaturas de las sombras
+
+Objetivo:
+
+* Descubrir qué son las sombras.
+* Evitar determinados peligros.
+* Aprender a resolver obstáculos.
+* Encontrar una ruta hacia el santuario.
+
+Las sombras no deben ser simples enemigos que siempre deban eliminarse.
+
+Algunas podrán evitarse, otras distraerse y otras requerirán resolver algún mecanismo.
+
+MISIÓN 5. El santuario olvidado
+
+Objetivo:
+
+* Encontrar el santuario.
+* Explorar sus habitaciones.
+* Encontrar símbolos mágicos.
+* Descubrir pistas.
+* Activar mecanismos.
+* Resolver el acertijo principal.
+
+El acertijo deberá exigir observación, memoria y razonamiento.
+
+No quiero que sea una simple secuencia de botones sin sentido.
+
+MISIÓN 6. El rescate de Candy
+
+Juli finalmente encuentra a Candy atrapada dentro de una página mágica.
+
+Para liberarla tendrá que reconstruir la última página del libro.
+
+El jugador deberá utilizar los símbolos y fragmentos recuperados durante el capítulo.
+
+Al completar el acertijo:
+
+* El santuario comienza a iluminarse.
+* Las páginas vuelven a su lugar.
+* Las sombras desaparecen.
+* Candy queda liberada.
+* Juli y Candy se reencuentran.
+
+Pero entonces ocurre algo inesperado.
+
+Candy comienza a brillar y aparece una marca mágica sobre ella.
+
+El libro muestra una nueva página que anteriormente estaba vacía.
+
+En ella aparece otro mundo.
+
+Juli descubre que Candy tiene una conexión especial con los libros.
+
+Fin del primer capítulo.
+
+Se desbloquea el siguiente libro, pero su mundo todavía no se desarrolla en esta primera versión.
+
+⸻
+
+8. OBSTÁCULOS Y DESAFÍOS
+
+El juego debe tener diferentes clases de desafíos.
+
+Las sombras
+
+Criaturas creadas por las páginas dañadas.
+
+Podrán:
+
+* Perseguir a Juli.
+* Proteger lugares.
+* Bloquear caminos.
+* Reaccionar a determinados objetos.
+
+Los caminos alterados
+
+Elementos del escenario que impedirán avanzar:
+
+* Puentes rotos.
+* Puertas cerradas.
+* Árboles mágicos.
+* Plataformas.
+* Ríos.
+* Mecanismos.
+* Pasadizos ocultos.
+
+Los acertijos
+
+Deben tener variedad:
+
+* Secuencias de símbolos.
+* Memoria visual.
+* Orden de objetos.
+* Mecanismos.
+* Pistas ambientales.
+* Rompecabezas.
+* Sudoku en actividades opcionales.
+
+Los misterios
+
+El jugador deberá descubrir información mediante la exploración.
+
+No todas las respuestas deben estar disponibles inmediatamente.
+
+⸻
+
+9. MECÁNICAS GENERALES DEL VIDEOJUEGO
+
+El juego deberá incorporar progresivamente:
+
+Exploración
+
+Movimiento libre dentro de los escenarios, rutas alternativas y lugares secretos.
+
+Misiones
+
+Objetivos principales y secundarios.
+
+Diálogos
+
+Conversaciones con personajes, decisiones y pistas.
+
+Inventario
+
+Objetos encontrados, herramientas, coleccionables y elementos necesarios para misiones.
+
+Coleccionismo
+
+Páginas, recuerdos, criaturas, objetos especiales y elementos decorativos.
+
+Acertijos
+
+Desafíos que requieran observación, memoria y razonamiento.
+
+Mascota
+
+Candy tendrá habilidades y personalización.
+
+Juegos adicionales
+
+Memoria, Sudoku y otros minijuegos relacionados con el universo.
+
+Música
+
+Cada mundo tendrá identidad sonora propia.
+
+Guardado
+
+El progreso deberá guardarse localmente.
+
+Mundos desbloqueables
+
+Los libros se irán habilitando conforme se avance en la historia.
+
+⸻
+
+10. ESTILO ARTÍSTICO
+
+Quiero una dirección artística mágica, moderna, colorida y profesional.
+
+No quiero que parezca un juego genérico.
+
+Características:
+
+* Personajes expresivos.
+* Ambientes detallados.
+* Iluminación ambiental.
+* Efectos mágicos.
+* Partículas.
+* Animaciones fluidas.
+* Paletas de colores armoniosas.
+* Escenarios con profundidad visual.
+* Interfaz elegante.
+* Elementos que inviten a explorar.
+
+La biblioteca debe transmitir misterio, calidez y magia.
+
+El primer bosque debe tener:
+
+* Árboles grandes.
+* Vegetación abundante.
+* Flores luminosas.
+* Hongos mágicos.
+* Ríos.
+* Puentes.
+* Ruinas antiguas.
+* Elementos interactivos.
+* Lugares ocultos.
+
+Los personajes deben tener diseños consistentes.
+
+Antes de crear muchos recursos, establecer una guía visual definitiva para Juli, Candy, la biblioteca y el primer bosque.
+
+⸻
+
+11. EXPERIENCIA DE JUEGO EN ANDROID
+
+La primera versión deberá estar preparada para teléfonos Android.
+
+Controles:
+
+* Joystick táctil o control direccional.
+* Botón de salto.
+* Botón de interacción.
+* Botones adicionales cuando sean necesarios.
+
+Interfaz:
+
+* Indicador de misión.
+* Inventario.
+* Estado del personaje.
+* Acceso al menú.
+* Indicadores de objetos importantes.
+
+Los controles deben ser cómodos y no ocupar demasiado espacio.
+
+El juego deberá adaptarse a diferentes resoluciones y relaciones de aspecto.
+
+⸻
+
+12. ARQUITECTURA TÉCNICA
+
+Utilizar Godot 4 y GDScript.
+
+Organizar el proyecto en módulos independientes.
+
+Propuesta inicial:
+
+res://
+
+* assets/
+    * characters/
+    * environments/
+    * objects/
+    * effects/
+    * ui/
+    * audio/
+* scenes/
+    * main/
+    * menus/
+    * library/
+    * characters/
+    * worlds/
+    * missions/
+    * puzzles/
+    * ui/
+* scripts/
+    * core/
+    * characters/
+    * systems/
+    * inventory/
+    * missions/
+    * dialogue/
+    * save/
+    * worlds/
+* data/
+    * characters/
+    * items/
+    * missions/
+    * dialogue/
+    * worlds/
+* resources/
+* autoload/
+* README.md
+* PROJECT_STATUS.md
+* project.godot
+
+Esta estructura podrá ajustarse después de revisar el proyecto existente.
+
+Preparar sistemas independientes para:
+
+* Control de personajes.
+* Cambio entre personajes.
+* Administración de mundos.
+* Misiones.
+* Diálogos.
+* Inventario.
+* Acertijos.
+* Guardado local.
+* Progreso.
+* Interacciones.
+* Audio.
+
+No crear dependencias innecesarias.
+
+No duplicar funcionalidades.
+
+⸻
+
+13. PRESUPUESTO CERO
+
+Es una condición obligatoria.
+
+Herramientas permitidas:
+
+* Godot 4.
+* GDScript.
+* GitHub gratuito.
+* Krita.
+* LibreSprite.
+* Audacity.
+* Blender.
+* Recursos originales.
+* Recursos con licencias gratuitas compatibles.
+
+No utilizar:
+
+* APIs de pago.
+* Servidores de pago.
+* Plugins de pago.
+* Suscripciones.
+* Servicios externos que requieran dinero.
+* Recursos con licencias incompatibles.
+
+El juego debe poder ejecutarse sin conexión a internet.
+
+⸻
+
+14. PLAN DE DESARROLLO
+
+No quiero desarrollar todo el juego de golpe.
+
+Trabajaremos por etapas.
+
+ETAPA 1. Diseño
+
+* Historia principal.
+* Guía artística.
+* Diseño de personajes.
+* Arquitectura.
+* Diseño del primer capítulo.
+
+ETAPA 2. Proyecto base
+
+* Configuración Godot 4.
+* Menú principal.
+* Configuración Android.
+* Organización de escenas y scripts.
+
+ETAPA 3. Biblioteca
+
+* Escenario principal.
+* Personaje Juli.
+* Animaciones.
+* Interacciones.
+* Libro portal.
+
+ETAPA 4. Primer bosque
+
+* Escenario explorable.
+* Controles táctiles.
+* Movimiento.
+* Obstáculos.
+* Cámara.
+
+ETAPA 5. Misiones
+
+* Sistema de objetivos.
+* Diálogos.
+* Objetos.
+* Fragmentos de páginas.
+* Criaturas.
+
+ETAPA 6. Acertijo
+
+* Mecanismos.
+* Símbolos.
+* Sistema de resolución.
+* Animación de recompensa.
+
+ETAPA 7. Rescate
+
+* Escenario del santuario.
+* Candy.
+* Secuencia de rescate.
+* Final del capítulo.
+
+ETAPA 8. Progreso
+
+* Inventario.
+* Guardado.
+* Desbloqueo del siguiente libro.
+* Pruebas completas.
+
+ETAPA 9. Android
+
+* Optimización.
+* Resoluciones.
+* Controles táctiles.
+* Exportación APK.
+* Pruebas reales.
+
+⸻
+
+15. REGLAS DE TRABAJO Y CONTINUIDAD
+
+GitHub será la fuente principal del proyecto.
+
+Antes de modificar cualquier archivo:
+
+1. Revisa el repositorio.
+2. Lee README.md.
+3. Lee PROJECT_STATUS.md.
+4. Identifica las funcionalidades existentes.
+5. Comprueba qué está terminado.
+6. Evita reconstruir sistemas existentes.
+
+No elimines código funcional sin explicar el motivo.
+
+No sustituyas archivos completos innecesariamente.
+
+Cuando un cambio importante pueda afectar funcionalidades existentes, solicita aprobación antes de realizarlo.
+
+Al terminar cada tarea:
+
+* Actualiza PROJECT_STATUS.md.
+* Actualiza README.md cuando sea necesario.
+* Enumera los archivos creados.
+* Enumera los archivos modificados.
+* Explica qué se terminó.
+* Explica cómo probarlo.
+* Indica errores pendientes.
+* Recomienda el siguiente paso.
+
+Nunca afirmes que algo está guardado en GitHub si no se realizó realmente la operación.
+
+⸻
+
+16. TU PRIMER OBJETIVO COMO DESARROLLADOR
+
+Antes de comenzar a programar, quiero que entiendas completamente el concepto de ENTRE LIBROS.
+
+Primero:
+
+1. Revisa el repositorio existente, si está disponible.
+2. Analiza los archivos y documentos actuales.
+3. Presenta la arquitectura definitiva.
+4. Presenta el desarrollo narrativo del primer capítulo.
+5. Presenta los diseños conceptuales de Juli y Candy.
+6. Presenta el concepto visual de la biblioteca.
+7. Presenta el concepto visual del Bosque de las Páginas Perdidas.
+8. Explica cómo funcionará el rescate de Candy.
+9. Identifica los riesgos técnicos y las dificultades de desarrollo.
+10. Presenta un plan realista para completar la primera versión jugable.
+
+NO comiences a desarrollar todos los mundos.
+
+NO generes grandes cantidades de código antes de aprobar el diseño.
+
+Primero quiero revisar y aprobar la propuesta.
+
+⸻
+
+VISIÓN FINAL DEL PROYECTO
+
+Quiero que ENTRE LIBROS sea un videojuego con identidad propia.
+
+Que el jugador comience queriendo rescatar a Candy, pero que después quiera explorar cada libro, descubrir cada secreto y conocer todo lo que esconde la biblioteca.
+
+Quiero que Juli y Candy sean personajes memorables.
+
+Quiero mundos que den ganas de explorar, acertijos que hagan pensar, personajes que tengan historias propias y misterios que se resuelvan poco a poco.
+
+La primera aventura será pequeña, pero debe sentirse como un videojuego completo.
+
+Nuestro primer gran objetivo es terminar una aventura jugable: entrar en la biblioteca, descubrir la desaparición de Candy, explorar el bosque, superar sus pruebas y rescatarla.
+
+A partir de ahí construiremos el resto del universo de ENTRE LIBROS.
+
+No buscamos hacer una demostración visual. Estamos construyendo las bases de un videojuego que podamos ampliar durante mucho tiempo.
