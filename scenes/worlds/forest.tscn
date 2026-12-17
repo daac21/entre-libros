@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/worlds/forest_level.gd" id="1_level"]
 [ext_resource type="Script" path="res://scripts/worlds/forest_decor.gd" id="2_decor"]
@@ -7,12 +7,17 @@
 [ext_resource type="Script" path="res://scripts/systems/interactable.gd" id="5_inter"]
 [ext_resource type="Script" path="res://scripts/characters/player_controller.gd" id="6_ctrl"]
 [ext_resource type="PackedScene" path="res://scenes/characters/juli.tscn" id="7_juli"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pickup.tscn" id="8_pick"]
+[ext_resource type="Script" path="res://scripts/systems/owl.gd" id="9_owl"]
 
 [sub_resource type="RectangleShape2D" id="StoneBox"]
 size = Vector2(110, 110)
 
 [sub_resource type="RectangleShape2D" id="SignBox"]
 size = Vector2(120, 100)
+
+[sub_resource type="RectangleShape2D" id="OwlBox"]
+size = Vector2(120, 130)
 
 [sub_resource type="RectangleShape2D" id="GateBox"]
 size = Vector2(150, 300)
@@ -72,6 +77,31 @@ prompt_text = "Examinar puerta"
 [node name="Shape" type="CollisionShape2D" parent="Gate"]
 position = Vector2(0, -150)
 shape = SubResource("GateBox")
+
+[node name="Owl" type="Area2D" parent="."]
+position = Vector2(3680, 640)
+script = ExtResource("9_owl")
+prompt_text = "Hablar"
+
+[node name="Shape" type="CollisionShape2D" parent="Owl"]
+position = Vector2(0, -65)
+shape = SubResource("OwlBox")
+
+[node name="PickupArbol" parent="." instance=ExtResource("8_pick")]
+position = Vector2(1080, 430)
+item_id = "fragmento_arbol"
+
+[node name="PickupRio" parent="." instance=ExtResource("8_pick")]
+position = Vector2(2650, 475)
+item_id = "fragmento_rio"
+
+[node name="PickupRaiz" parent="." instance=ExtResource("8_pick")]
+position = Vector2(3560, 420)
+item_id = "fragmento_raiz"
+
+[node name="PickupMonoculo" parent="." instance=ExtResource("8_pick")]
+position = Vector2(3325, 505)
+item_id = "monoculo_buho"
 
 [node name="Juli" parent="." instance=ExtResource("7_juli")]
 position = Vector2(200, 640)

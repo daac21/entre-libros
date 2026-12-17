@@ -5,13 +5,22 @@ extends Node
 var _cache := {}
 
 
-func get_lines(file: String, key: String) -> Array:
+## vars: reemplaza {clave} en el texto, p. ej. {"missing": 2} cambia "{missing}" por "2".
+func get_lines(file: String, key: String, vars: Dictionary = {}) -> Array:
 	if not _cache.has(file):
 		_cache[file] = _load(file)
-	var lines = _cache[file].get(key, [])
+	var lines: Array = _cache[file].get(key, [])
 	if lines.is_empty():
 		push_warning("Diálogo no encontrado: %s / %s" % [file, key])
-	return lines
+	if vars.is_empty():
+		return lines
+	var out: Array = []
+	for line in lines:
+		var t := str(line)
+		for k in vars.keys():
+			t = t.replace("{%s}" % str(k), str(vars[k]))
+		out.append(t)
+	return out
 
 
 func start_dialogue(id: String) -> void:

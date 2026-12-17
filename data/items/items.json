@@ -1,0 +1,8 @@
+{
+	"collar_candy": {"name": "Collar de Candy", "description": "El collar morado con huellita de Candy."},
+	"monoculo_buho": {"name": "Monóculo del Búho", "description": "La lente que perdió el Búho Archivista."},
+	"fragmento_arbol": {"name": "Fragmento del Árbol", "description": "Página rota con el símbolo de un árbol.", "symbol": "arbol"},
+	"fragmento_rio": {"name": "Fragmento del Río", "description": "Página rota con el símbolo del agua.", "symbol": "rio"},
+	"fragmento_luna": {"name": "Fragmento de la Luna", "description": "Página rota con el símbolo de la luna.", "symbol": "luna"},
+	"fragmento_raiz": {"name": "Fragmento de la Raíz", "description": "Página rota con el símbolo de las raíces.", "symbol": "raiz"}
+}

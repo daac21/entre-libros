@@ -1,0 +1,154 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/worlds/sanctuary_level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/worlds/sanctuary_decor.gd" id="2_decor"]
+[ext_resource type="Script" path="res://scripts/characters/player_controller.gd" id="3_ctrl"]
+[ext_resource type="PackedScene" path="res://scenes/characters/juli.tscn" id="4_juli"]
+[ext_resource type="Script" path="res://scripts/systems/shadow.gd" id="5_shadow"]
+[ext_resource type="Script" path="res://scripts/systems/lamp.gd" id="6_lamp"]
+[ext_resource type="Script" path="res://scripts/systems/lever.gd" id="7_lever"]
+[ext_resource type="Script" path="res://scripts/systems/mural.gd" id="8_mural"]
+[ext_resource type="Script" path="res://scripts/systems/altar.gd" id="9_altar"]
+[ext_resource type="Script" path="res://scripts/systems/barrier.gd" id="10_barrier"]
+[ext_resource type="Script" path="res://scripts/systems/interactable.gd" id="11_inter"]
+
+[sub_resource type="RectangleShape2D" id="ShadowBox"]
+size = Vector2(60, 56)
+
+[sub_resource type="RectangleShape2D" id="PropBox"]
+size = Vector2(120, 140)
+
+[node name="Sanctuary" type="Node2D"]
+script = ExtResource("1_level")
+
+[node name="Decor" type="Node2D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Barrier1" type="StaticBody2D" parent="."]
+position = Vector2(1900, 640)
+script = ExtResource("10_barrier")
+open_flag = "shadows_cleared"
+
+[node name="Barrier2" type="StaticBody2D" parent="."]
+position = Vector2(3650, 640)
+script = ExtResource("10_barrier")
+open_flag = "murals_seen"
+
+[node name="Barrier3" type="StaticBody2D" parent="."]
+position = Vector2(5150, 640)
+script = ExtResource("10_barrier")
+open_flag = "page_restored"
+
+[node name="ShadowA" type="Area2D" parent="."]
+position = Vector2(650, 640)
+script = ExtResource("5_shadow")
+patrol_a = 650.0
+patrol_b = 1050.0
+
+[node name="Shape" type="CollisionShape2D" parent="ShadowA"]
+position = Vector2(0, -30)
+shape = SubResource("ShadowBox")
+
+[node name="ShadowB" type="Area2D" parent="."]
+position = Vector2(1300, 640)
+script = ExtResource("5_shadow")
+patrol_a = 1300.0
+patrol_b = 1720.0
+speed = 95.0
+
+[node name="Shape" type="CollisionShape2D" parent="ShadowB"]
+position = Vector2(0, -30)
+shape = SubResource("ShadowBox")
+
+[node name="Lamp1" type="Area2D" parent="."]
+position = Vector2(480, 640)
+script = ExtResource("6_lamp")
+prompt_text = "Encender lámpara"
+
+[node name="Shape" type="CollisionShape2D" parent="Lamp1"]
+position = Vector2(0, -70)
+shape = SubResource("PropBox")
+
+[node name="Lamp2" type="Area2D" parent="."]
+position = Vector2(1150, 640)
+script = ExtResource("6_lamp")
+prompt_text = "Encender lámpara"
+radius = 620.0
+
+[node name="Shape" type="CollisionShape2D" parent="Lamp2"]
+position = Vector2(0, -70)
+shape = SubResource("PropBox")
+
+[node name="Lever" type="Area2D" parent="."]
+position = Vector2(1800, 640)
+script = ExtResource("7_lever")
+prompt_text = "Jalar palanca"
+
+[node name="Shape" type="CollisionShape2D" parent="Lever"]
+position = Vector2(0, -50)
+shape = SubResource("PropBox")
+
+[node name="MuralLuna" type="Area2D" parent="."]
+position = Vector2(2350, 640)
+script = ExtResource("8_mural")
+prompt_text = "Observar mural"
+mural_id = "luna"
+
+[node name="Shape" type="CollisionShape2D" parent="MuralLuna"]
+position = Vector2(0, -100)
+shape = SubResource("PropBox")
+
+[node name="MuralRaiz" type="Area2D" parent="."]
+position = Vector2(2750, 640)
+script = ExtResource("8_mural")
+prompt_text = "Observar mural"
+mural_id = "raiz"
+
+[node name="Shape" type="CollisionShape2D" parent="MuralRaiz"]
+position = Vector2(0, -100)
+shape = SubResource("PropBox")
+
+[node name="MuralRio" type="Area2D" parent="."]
+position = Vector2(3150, 640)
+script = ExtResource("8_mural")
+prompt_text = "Observar mural"
+mural_id = "rio"
+
+[node name="Shape" type="CollisionShape2D" parent="MuralRio"]
+position = Vector2(0, -100)
+shape = SubResource("PropBox")
+
+[node name="MuralArbol" type="Area2D" parent="."]
+position = Vector2(3500, 640)
+script = ExtResource("8_mural")
+prompt_text = "Observar mural"
+mural_id = "arbol"
+
+[node name="Shape" type="CollisionShape2D" parent="MuralArbol"]
+position = Vector2(0, -100)
+shape = SubResource("PropBox")
+
+[node name="Altar" type="Area2D" parent="."]
+position = Vector2(4500, 640)
+script = ExtResource("9_altar")
+prompt_text = "Colocar fragmentos"
+
+[node name="Shape" type="CollisionShape2D" parent="Altar"]
+position = Vector2(0, -80)
+shape = SubResource("PropBox")
+
+[node name="Chamber" type="Area2D" parent="."]
+position = Vector2(5300, 640)
+script = ExtResource("11_inter")
+prompt_text = "Entrar a la cámara"
+
+[node name="Shape" type="CollisionShape2D" parent="Chamber"]
+position = Vector2(0, -120)
+shape = SubResource("PropBox")
+
+[node name="Juli" parent="." instance=ExtResource("4_juli")]
+position = Vector2(200, 640)
+
+[node name="PlayerController" type="Node" parent="."]
+script = ExtResource("3_ctrl")
+character_path = NodePath("../Juli")

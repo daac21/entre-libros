@@ -1,0 +1,97 @@
+{
+	"m1_libro_desconocido": {
+		"title": "El libro desconocido",
+		"next": "m2_bosque_extrano",
+		"objectives": [
+			{
+				"type": "flag",
+				"flag": "candy_vanished",
+				"text": "Busca a Candy (sigue hacia la derecha)"
+			},
+			{
+				"type": "flag",
+				"flag": "collar_collected",
+				"text": "Recoge el collar de Candy"
+			},
+			{
+				"type": "flag",
+				"flag": "portal_opened",
+				"text": "Toca el libro misterioso"
+			}
+		]
+	},
+	"m2_bosque_extrano": {
+		"title": "El bosque extraño",
+		"next": "m3_recuerdos_perdidos",
+		"objectives": [
+			{
+				"type": "flag",
+				"flag": "forest_gate_seen",
+				"text": "Sigue las huellas de Candy hasta el santuario"
+			}
+		]
+	},
+	"m3_recuerdos_perdidos": {
+		"title": "Los recuerdos perdidos",
+		"next": "m4_criaturas_sombras",
+		"objectives": [
+			{
+				"type": "items",
+				"items": [
+					"fragmento_arbol",
+					"fragmento_rio",
+					"fragmento_luna",
+					"fragmento_raiz"
+				],
+				"text": "Reúne los fragmentos de página"
+			},
+			{
+				"type": "flag",
+				"flag": "owl_helped",
+				"text": "Ayuda al Búho Archivista"
+			}
+		]
+	},
+	"m4_criaturas_sombras": {
+		"title": "Las criaturas de las sombras",
+		"next": "m5_santuario_olvidado",
+		"objectives": [
+			{
+				"type": "flag",
+				"flag": "sanctuary_entered",
+				"text": "Entra al santuario"
+			},
+			{
+				"type": "flag",
+				"flag": "shadows_cleared",
+				"text": "Cruza el atrio de las sombras"
+			}
+		]
+	},
+	"m5_santuario_olvidado": {
+		"title": "El santuario olvidado",
+		"next": "m6_rescate_candy",
+		"objectives": [
+			{
+				"type": "flag",
+				"flag": "murals_seen",
+				"text": "Observa los 4 murales"
+			},
+			{
+				"type": "flag",
+				"flag": "page_restored",
+				"text": "Reconstruye la página en el altar"
+			}
+		]
+	},
+	"m6_rescate_candy": {
+		"title": "El rescate de Candy",
+		"objectives": [
+			{
+				"type": "flag",
+				"flag": "candy_freed",
+				"text": "Cruza la cámara y libera a Candy"
+			}
+		]
+	}
+}

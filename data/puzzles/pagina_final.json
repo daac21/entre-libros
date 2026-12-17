@@ -1,0 +1,4 @@
+{
+	"order": ["fragmento_raiz", "fragmento_arbol", "fragmento_rio", "fragmento_luna"],
+	"hint_after_failures": 2
+}

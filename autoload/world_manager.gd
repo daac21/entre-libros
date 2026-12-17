@@ -4,6 +4,8 @@ extends Node
 const WORLD_SCENES := {
 	"biblioteca": "res://scenes/library/library.tscn",
 	"bosque_paginas_perdidas": "res://scenes/worlds/forest.tscn",
+	"santuario_olvidado": "res://scenes/worlds/sanctuary.tscn",
+	"camara_candy": "res://scenes/worlds/candy_chamber.tscn",
 }
 
 var unlocked_worlds: Array = ["biblioteca"]

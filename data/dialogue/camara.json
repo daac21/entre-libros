@@ -1,0 +1,19 @@
+{
+	"intro": [
+		"Juli: La última cámara... ¡Candy! ¿Me escuchas?",
+		"Candy: ¡Guau! ¡Guau!",
+		"Juli: Está atrapada en una jaula de páginas. Tengo que llegar hasta ella."
+	],
+	"cage_collar": [
+		"Juli: Candy, mira... encontré tu collar.",
+		"Juli: Siempre fuimos tú y yo. ¡Ahora sal de ahí!"
+	],
+	"cage_nocollar": [
+		"Juli: No voy a dejarte aquí, Candy."
+	],
+	"reunion": [
+		"Candy: ¡Guau guau!",
+		"Juli: ¡Candy! Estás bien... ¡estás bien!",
+		"Juli: Una marca morada brilla en tu pañuelo. El libro nos eligió a las dos."
+	]
+}

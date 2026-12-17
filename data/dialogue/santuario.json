@@ -1,0 +1,37 @@
+{
+	"intro": [
+		"Juli: El santuario... Todo parece dibujado a lápiz, como si nadie lo hubiera terminado.",
+		"Juli: Siento sombras moviéndose adelante. Puedo esquivarlas... o buscar una luz."
+	],
+	"lever": [
+		"Juli: ¡La palanca! La luz estalla y las sombras se deshacen.",
+		"Juli: El sello del fondo se debilita. Puedo seguir."
+	],
+	"mural_raiz": [
+		"Mural: Al principio, solo había oscuridad bajo la tierra. Las raíces fueron lo primero en despertar."
+	],
+	"mural_arbol": [
+		"Mural: De las raíces nació un árbol que subió hasta el cielo. Sus hojas se volvieron páginas."
+	],
+	"mural_rio": [
+		"Mural: Cuando el árbol creció, las lluvias bajaron por sus hojas y formaron el río de las palabras."
+	],
+	"mural_luna": [
+		"Mural: Y cuando todo estuvo escrito, la luna salió para cuidar el bosque, noche tras noche."
+	],
+	"altar_missing": [
+		"Juli: Un altar con cuatro huecos. Todavía me faltan fragmentos de página."
+	],
+	"altar_done": [
+		"Juli: La página está completa y brilla."
+	],
+	"solved": [
+		"Juli: ¡Las páginas vuelan a su lugar!",
+		"Juli: Los colores regresan... el santuario despierta.",
+		"Juli: Escucho a Candy detrás de la última puerta."
+	],
+	"chamber": [
+		"Juli: Candy... ya estoy aquí.",
+		"Juli: ¡Voy por ti!"
+	]
+}

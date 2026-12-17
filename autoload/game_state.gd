@@ -13,6 +13,7 @@ func set_active_character(id: String) -> void:
 
 func set_flag(key: String, value: bool = true) -> void:
 	flags[key] = value
+	EventBus.flag_changed.emit(key)
 
 
 func get_flag(key: String, default_value: bool = false) -> bool:

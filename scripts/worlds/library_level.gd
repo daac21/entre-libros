@@ -4,7 +4,6 @@ extends "res://scripts/worlds/level_base.gd"
 ## Juli recoge el collar -> toca el libro -> portal al bosque.
 
 const QUEST_ID := "m1_libro_desconocido"
-const NEXT_QUEST_ID := "m2_bosque_extrano"
 const FOREST_SCENE := "res://scenes/worlds/forest.tscn"
 
 @onready var candy: Node = $Candy
@@ -16,9 +15,10 @@ const FOREST_SCENE := "res://scenes/worlds/forest.tscn"
 func _ready() -> void:
 	dialogue_file = "biblioteca"
 	GameState.current_world = "biblioteca"
-	QuestManager.start_quest(QUEST_ID)
 	_build_ui()
 	_setup_camera()
+	QuestManager.start_quest(QUEST_ID)
+	_refresh_objective()
 	book.interacted.connect(_on_book)
 	collar.interacted.connect(_on_collar)
 	trigger.body_entered.connect(_on_trigger)
@@ -31,17 +31,20 @@ func _ready() -> void:
 
 
 func _restore_state() -> void:
+	if GameState.get_flag("chapter1_complete"):
+		# Capítulo terminado: Candy vuelve a estar junto a Juli.
+		collar.hide_collar()
+		candy.position = Vector2(330, decor.FLOOR_Y)
+		candy.facing = 1
+		return
 	if GameState.get_flag("candy_vanished"):
 		candy.remove_from_play()
 		if GameState.get_flag("collar_collected"):
 			collar.hide_collar()
-			_set_objective("Toca el libro misterioso")
 		else:
 			collar.show_collar(false)
-			_set_objective("Recoge el collar de Candy")
 	else:
 		collar.hide_collar()
-		_set_objective("Busca a Candy (sigue hacia la derecha)")
 
 
 func _on_trigger(body: Node) -> void:
@@ -69,7 +72,6 @@ func _on_trigger(body: Node) -> void:
 
 	collar.show_collar(true)
 	await _say("candy_gone")
-	_set_objective("Recoge el collar de Candy")
 	juli.control_enabled = true
 
 
@@ -82,7 +84,6 @@ func _on_collar(_by: Node) -> void:
 	collar.hide_collar()
 	juli.control_enabled = false
 	await _say("collar")
-	_set_objective("Toca el libro misterioso")
 	juli.control_enabled = true
 	_busy = false
 
@@ -92,6 +93,11 @@ func _on_book(_by: Node) -> void:
 		return
 	_busy = true
 	juli.control_enabled = false
+	if GameState.get_flag("chapter1_complete"):
+		await _say("book_after")
+		juli.control_enabled = true
+		_busy = false
+		return
 	if not GameState.get_flag("collar_collected"):
 		await _say("book_locked")
 		juli.control_enabled = true
@@ -103,8 +109,7 @@ func _on_book(_by: Node) -> void:
 	tw.tween_property(fade, "color:a", 1.0, 1.0)
 	await tw.finished
 	WorldManager.unlock_world("bosque_paginas_perdidas")
-	QuestManager.complete_quest(QUEST_ID)
-	QuestManager.start_quest(NEXT_QUEST_ID)
+	GameState.set_flag("portal_opened")  # completa la misión 1 y arranca la 2
 	GameState.current_world = "bosque_paginas_perdidas"
 	SaveSystem.save_game()
 	get_tree().change_scene_to_file(FOREST_SCENE)

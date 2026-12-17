@@ -11,9 +11,34 @@
 		"Juli: «Puente de las Palabras». Está roto.",
 		"Juli: Si salto entre esas piedras, quizá pueda cruzar."
 	],
+	"owl_intro": [
+		"Búho: ¡Uh-uh! Una visitante... Soy el Archivista de este bosque.",
+		"Búho: Perdí mi monóculo entre las raíces, hacia la derecha. Sin él no distingo ni una letra.",
+		"Juli: Lo buscaré. ¿Has visto a una perrita con un pañuelo morado?",
+		"Búho: Pasó corriendo hacia el santuario. Tráeme el monóculo y te ayudaré."
+	],
+	"owl_waiting": [
+		"Búho: ¿Mi monóculo? Debe estar entre las raíces, hacia la derecha."
+	],
+	"owl_thanks": [
+		"Búho: ¡Mi monóculo! Ahora puedo leer otra vez.",
+		"Búho: Toma este fragmento de página, el de la luna. Lo guardaba para quien lo mereciera.",
+		"Búho: El santuario guarda murales que cuentan la historia del bosque. Obsérvalos bien: los fragmentos deben ordenarse como ella.",
+		"Juli: Gracias, Archivista."
+	],
+	"owl_done": [
+		"Búho: Que las páginas te guíen, joven lectora."
+	],
 	"gate": [
 		"Juli: Una puerta antigua con un sello brillante.",
 		"Juli: Está cerrada. Faltan fragmentos de página para abrirla.",
 		"Juli: Los buscaré. Candy, resiste."
+	],
+	"gate_missing": [
+		"Juli: El sello brilla débilmente. Aún faltan {missing} fragmentos de página."
+	],
+	"gate_open": [
+		"Juli: ¡Los fragmentos reaccionan! El sello se abre...",
+		"Juli: Siento algo moviéndose adentro. Candy, ya voy."
 	]
 }
