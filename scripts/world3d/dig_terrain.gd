@@ -52,11 +52,11 @@ func solid(i: int, j: int, k: int) -> bool:
 		return true
 	if k > KT[j * N + i]:
 		return false
-	return not dug.has(Vector3i(i, j, k))
+	return not dug.has(Vector3i(i, k, j))
 
 
 func top_dug(i: int, j: int) -> bool:
-	return dug.has(Vector3i(i, j, KT[j * N + i]))
+	return dug.has(Vector3i(i, KT[j * N + i], j))
 
 
 func block_center(v: Vector3i) -> Vector3:
@@ -91,7 +91,7 @@ func voxel_from_hit(p: Vector3, nrm: Vector3) -> Variant:
 	var k := mini(floori(q.y), KT[j * N + i])
 	if not solid(i, j, k):
 		return null
-	return Vector3i(i, j, k)
+	return Vector3i(i, k, j)
 
 
 func dig(v: Vector3i) -> void:
@@ -186,9 +186,9 @@ func _dirt_faces(b: LP.Builder, d: Vector3i) -> void:
 	var yk := float(k)
 	# techo y piso
 	if solid(i, j, k + 1):
-		_quad(b, Vector3(x0, yk + 1, z0), Vector3(x0 + 1, yk + 1, z0), Vector3(x0 + 1, yk + 1, z0 + 1), Vector3(x0, yk + 1, z0 + 1), Vector3.DOWN, _dirt_color(Vector3i(i, j, k + 1)))
+		_quad(b, Vector3(x0, yk + 1, z0), Vector3(x0 + 1, yk + 1, z0), Vector3(x0 + 1, yk + 1, z0 + 1), Vector3(x0, yk + 1, z0 + 1), Vector3.DOWN, _dirt_color(Vector3i(i, k + 1, j)))
 	if solid(i, j, k - 1):
-		_quad(b, Vector3(x0, yk, z0), Vector3(x0 + 1, yk, z0), Vector3(x0 + 1, yk, z0 + 1), Vector3(x0, yk, z0 + 1), Vector3.UP, _dirt_color(Vector3i(i, j, k - 1)))
+		_quad(b, Vector3(x0, yk, z0), Vector3(x0 + 1, yk, z0), Vector3(x0 + 1, yk, z0 + 1), Vector3(x0, yk, z0 + 1), Vector3.UP, _dirt_color(Vector3i(i, k - 1, j)))
 	var top_d := k == KT[j * N + i]
 	# paredes
 	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -221,13 +221,13 @@ func _dirt_faces(b: LP.Builder, d: Vector3i) -> void:
 		var draw := false
 		if solid(ni, nj, k):
 			draw = true
-			col = _dirt_color(Vector3i(ni, nj, k))
+			col = _dirt_color(Vector3i(ni, k, nj))
 			if inside and (top_d or k == KT[nj * N + ni]):
 				top_a = maxf(ha, top_a)     # sube hasta la superficie del terreno
 				top_b = maxf(hb, top_b)
 		elif top_d and inside and KT[nj * N + ni] < k and not top_dug(ni, nj):
 			draw = true
-			col = _dirt_color(Vector3i(i, j, k))
+			col = _dirt_color(Vector3i(i, k, j))
 			top_a = maxf(ha, top_a)
 			top_b = maxf(hb, top_b)
 		if draw:
