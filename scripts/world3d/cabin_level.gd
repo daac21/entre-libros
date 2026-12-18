@@ -9,6 +9,8 @@ const Companion3D := preload("res://scripts/world3d/companion_3d.gd")
 const CameraRig := preload("res://scripts/world3d/camera_rig.gd")
 const TouchControls3D := preload("res://scripts/world3d/touch_controls_3d.gd")
 const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
+const DigTerrain := preload("res://scripts/world3d/dig_terrain.gd")
+const Survival3D := preload("res://scripts/world3d/survival_3d.gd")
 const DialogueBoxScript := preload("res://scripts/ui/dialogue_box.gd")
 const MENU_SCENE := "res://scenes/menus/main_menu.tscn"
 
@@ -30,6 +32,8 @@ var _pages: MultiMeshInstance3D
 var _page_seed: Array = []
 var _t := 0.0
 var _busy := false
+var terrain: Node3D
+var survival: Node
 
 
 func _ready() -> void:
@@ -40,7 +44,10 @@ func _ready() -> void:
 	noise.seed = 5
 	noise.frequency = 0.035
 	_build_environment()
-	CabinBuilder.build_terrain(self, noise)
+	terrain = DigTerrain.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	terrain.setup(noise)
 	var cabin := CabinBuilder.build_cabin(self)
 	_door = cabin["door"]
 	_door_shape = cabin["door_shape"]
@@ -51,6 +58,9 @@ func _ready() -> void:
 	_build_characters()
 	_build_interactables()
 	_build_ui()
+	survival = Survival3D.new()
+	add_child(survival)
+	survival.setup(self, terrain, ext["tree_sets"])
 	_apply_quality()
 	_intro()
 
@@ -361,7 +371,7 @@ func _build_ui() -> void:
 	hint_label.offset_right = 520
 	hint_label.offset_top = -64
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN\nPC: WASD · Shift correr · Espacio saltar · E interactuar · arrastra con el mouse"
+	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN · GOLPE\nPC: WASD · Shift correr · Espacio saltar · E interactuar · G golpear/excavar · C mochila"
 	hint_label.add_theme_font_size_override("font_size", 20)
 	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint_label.add_theme_constant_override("outline_size", 8)

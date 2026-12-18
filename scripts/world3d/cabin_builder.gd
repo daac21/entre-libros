@@ -386,7 +386,7 @@ static func _vcolor_emissive() -> StandardMaterial3D:
 static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 314
-	var out := {"lights": [], "page_points": []}
+	var out := {"lights": [], "page_points": [], "tree_sets": []}
 	var b := LP.Builder.new(true)
 	var em := LP.Builder.new(true)
 	# --- camino de piedras
@@ -510,6 +510,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	parent.add_child(trunk_shapes)
 	for set in tree_sets:
 		var xforms: Array = []
+		var shapes: Array = []
 		var tries := 0
 		while xforms.size() < set[1] and tries < 900:
 			tries += 1
@@ -527,7 +528,12 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 			cs.shape = sh
 			cs.position = Vector3(x, y + 1.5, zz)
 			trunk_shapes.add_child(cs)
-		parent.add_child(_multimesh(set[0].build(), LP.vmat(0.9, 0.1), xforms))
+			shapes.append(cs)
+		var tree_mesh: ArrayMesh = set[0].build()
+		var tree_mat := LP.vmat(0.9, 0.1)
+		var tree_mm := _multimesh(tree_mesh, tree_mat, xforms)
+		parent.add_child(tree_mm)
+		out["tree_sets"].append({"mm": tree_mm, "mesh": tree_mesh, "mat": tree_mat, "xforms": xforms, "shapes": shapes})
 	# --- arbustos, rocas, hierba, flores, hongos luminosos
 	var bush := LP.Builder.new(true)
 	bush.add(LP.sphere(0.6, 7, 4), LP.xf(Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.0)), Color(0.24, 0.55, 0.32))
