@@ -1,0 +1,19 @@
+[
+	{
+		"id": "cap1",
+		"number": 1,
+		"title": "El Bosque de las Páginas Perdidas",
+		"teaser": "Candy desapareció dentro del libro. Juli la siguió.",
+		"requires_flag": "",
+		"complete_flag": "chapter1_complete"
+	},
+	{
+		"id": "cap2",
+		"number": 2,
+		"title": "La Cabaña del Libro",
+		"teaser": "Ángela te enseña un libro que todavía no termina.",
+		"requires_flag": "chapter1_complete",
+		"complete_flag": "chapter2_complete",
+		"world": "cabana_3d"
+	}
+]

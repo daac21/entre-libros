@@ -23,7 +23,25 @@
 		"Juli: Las páginas... ¡me están llamando!"
 	],
 	"book_after": [
-		"Juli: La página nueva sigue en blanco... todavía no sé qué historia guardará.",
-		"Juli: Pero Candy está conmigo. Esa será otra aventura."
+		"Juli: La página nueva sigue en blanco... pero el libro quiere mostrarme algo."
+	],
+	"angela_1": [
+		"Ángela: ¡Hola, Juli! ¡Hola, Candy!",
+		"Juli: ¡Hola, Ángela! ¿Qué estás haciendo?",
+		"Ángela: Estoy leyendo mi libro favorito.",
+		"Juli: ¿Tu libro favorito? ¿De qué trata?",
+		"Ángela: Es una historia muy especial… habla de una niña que descubre que existen mundos escondidos dentro de los libros.",
+		"Juli: ¿Y qué tiene de especial?",
+		"Ángela: Que esta historia todavía no termina."
+	],
+	"angela_2": [
+		"Ángela: ¿Sabes, Juli? Siempre he pensado que las mejores historias no se leen… se viven."
+	],
+	"angela_3": [
+		"Juli: ¿Ángela… qué es eso?",
+		"Ángela: Ven… quiero enseñarte algo."
+	],
+	"angela_4": [
+		"Ángela: Todo comienza aquí."
 	]
 }

@@ -319,7 +319,6 @@ func _build_ui() -> void:
 	hint_label.add_theme_constant_override("outline_size", 8)
 	hud.add_child(hint_label)
 	hud.add_child(_hud_button("Menú", -150, -20, _on_menu))
-	hud.add_child(_hud_button("Biblioteca 2D", -380, -170, _on_library))
 	var tl := CanvasLayer.new()
 	tl.layer = 8
 	add_child(tl)
@@ -399,10 +398,3 @@ func _on_menu() -> void:
 	if story_mode:
 		SaveSystem.save_game()
 	get_tree().change_scene_to_file(MENU_SCENE)
-
-
-func _on_library() -> void:
-	if story_mode:
-		GameState.current_world = "biblioteca"
-		SaveSystem.save_game()
-	get_tree().change_scene_to_file(WorldManager.scene_for("biblioteca"))

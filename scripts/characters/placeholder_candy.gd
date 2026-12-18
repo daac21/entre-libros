@@ -10,6 +10,7 @@ var _t := 0.0
 var _walk := 0.0
 var _vel := Vector2.ZERO
 var _on_floor := true
+var pose := "stand"   # "stand" | "lie"
 
 
 func animate(delta: float, vel: Vector2, on_floor: bool, facing: int) -> void:
@@ -28,6 +29,9 @@ func _draw() -> void:
 	var swing := (sin(_walk) * 9.0) if moving else 0.0
 	var wag := sin(_t * (14.0 if moving else 6.0)) * 0.6
 
+	if pose == "lie":
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.62))
+		moving = false
 	draw_colored_polygon(_ellipse(Vector2.ZERO, 30.0, 5.0), Color(0, 0, 0, 0.25))
 	# cola
 	var tail_base := Vector2(-26, -36 + bob)

@@ -17,6 +17,7 @@ var _t := 0.0
 var _walk := 0.0
 var _vel := Vector2.ZERO
 var _on_floor := true
+var pose := "stand"   # "stand" | "sit"
 
 
 func animate(delta: float, vel: Vector2, on_floor: bool, facing: int) -> void:
@@ -45,6 +46,12 @@ func _draw() -> void:
 		front_lift = 10.0
 		back_lift = 4.0
 
+	var sitting := pose == "sit"
+	if sitting:
+		swing = 0.0
+		moving = false
+		air = false
+		draw_set_transform(Vector2(0, -8))
 	# sombra
 	draw_colored_polygon(_ellipse(Vector2.ZERO, 26.0, 5.0), Color(0, 0, 0, 0.28))
 	# mochila
@@ -56,8 +63,9 @@ func _draw() -> void:
 		Vector2(-34 + sway * 1.4, -34 + bob), Vector2(-16 + sway * 0.6, -38 + bob),
 		Vector2(-10, -70 + bob)]), HAIR)
 	# piernas
-	_leg(back_x, back_lift, JEANS_DARK)
-	_leg(front_x, front_lift, JEANS)
+	if not sitting:
+		_leg(back_x, back_lift, JEANS_DARK)
+		_leg(front_x, front_lift, JEANS)
 	# brazo trasero
 	var arm_end_back := Vector2(14, -78 + bob) if air else Vector2(2 - swing * 0.6, -38 + bob)
 	draw_line(Vector2(2, -62 + bob), arm_end_back, SKIN.darkened(0.12), 8.0)
@@ -83,6 +91,17 @@ func _draw() -> void:
 		Vector2(-24, -92 + bob), Vector2(-18, -108 + bob), Vector2(0, -114 + bob),
 		Vector2(20, -106 + bob), Vector2(26, -90 + bob), Vector2(16, -98 + bob),
 		Vector2(4, -93 + bob), Vector2(-6, -100 + bob), Vector2(-16, -90 + bob)]), HAIR)
+	if sitting:
+		_draw_sit_legs()
+
+
+func _draw_sit_legs() -> void:
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(-4, -48, 42, 17), JEANS)                    # muslos
+	draw_rect(Rect2(30, -48, 16, 46), JEANS)                    # pantorrillas
+	draw_rect(Rect2(30, -16, 16, 5), JEANS.lightened(0.18))
+	draw_rect(Rect2(28, -9, 26, 9), SHOE)
+	draw_rect(Rect2(28, -3, 26, 3), SHOE_TRIM)
 
 
 func _leg(x: float, lift: float, color: Color) -> void:

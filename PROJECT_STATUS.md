@@ -1,6 +1,6 @@
 # PROJECT_STATUS — ENTRE PÁGINAS
 
-Última actualización: 2026-12-16 (2026-12-17, Parte 1 del 3D)
+Última actualización: 2026-12-16 (2026-12-17, Parte 2 del 3D)
 
 ## Proyecto
 - Videojuego 2D de aventura fantástica para Android (horizontal 1280x720)
@@ -119,8 +119,9 @@
 - [x] Juli 3D (cabello vino→magenta, playera negra, jeans, tenis, mochila, muñequeras) con caminar, correr, saltar, aterrizar, parpadeo
 - [x] Candy 3D (café/crema, orejas oscuras, pañuelo morado) que acompaña a Juli, corre y salta
 - [x] Cámara 3.ª persona, joystick táctil, teclado/mouse, 11 objetos para examinar
-- [x] Menú: "Probar mundo 3D (directo)" (no toca la partida) y botón "Biblioteca 2D" dentro del 3D
-- [ ] Parte 2: escena de Ángela + transición 2D→3D (en desarrollo, aún sin entregar)
+- [x] Menú: "Atajo: ir al mundo 3D" (no toca la partida)
+- [x] Parte 2: escena de Ángela en la biblioteca + transición en espiral + entrada al 3D (probada con script y capturas)
+- [x] El 3D es definitivo; el menú tiene un atajo de desarrollo "Atajo: ir al mundo 3D"
 - [ ] Parte 3: pulido, rendimiento en teléfono real, ajustes según tu opinión
 - Pruebas: Godot 4.4.1 headless + capturas. Sin probar en 4.8, renderer Mobile ni teléfono.
 
@@ -128,3 +129,11 @@
 scripts/world3d/ (lowpoly, juli_3d, candy_3d, cabin_builder, cabin_level, camera_rig, companion_3d, interactable_3d, player_3d, touch_controls_3d).gd · scenes/worlds3d/cabin_3d.tscn · data/dialogue/cabana.json
 ## Archivos reemplazados
 autoload/(world_manager, input_setup).gd · scripts/core/main_menu.gd · scenes/menus/main_menu.tscn · README.md · PROJECT_STATUS.md · docs/ETAPA_1_DISENO.md
+
+## Mundo 3D — Parte 2 (nuevo)
+- Ángela (provisional, 2D) sentada en un sillón leyendo; escena automática con los diálogos aprobados, Juli se sienta, Candy se echa, el libro brilla, "Todo comienza aquí", zoom al libro, espiral y paso al 3D
+- Se dispara una sola vez al volver a la biblioteca con el capítulo 1 completado (bandera `angela_scene_seen`); guarda la partida en la cabaña 3D
+- El Libro (biblioteca) muestra la cabaña como Capítulo 2 con botón "Entrar"
+- Archivos nuevos: assets/shaders/portal_swirl.gdshader · scripts/worlds/(library_couch, placeholder_angela).gd
+- Reemplazados: scripts/worlds/library_level.gd · scripts/ui/book_menu.gd · scripts/characters/(placeholder_juli, placeholder_candy).gd · scripts/world3d/cabin_level.gd · scenes/menus/main_menu.tscn · data/worlds/chapters.json · data/dialogue/biblioteca.json
+- Pendiente: música/sonido, modelo 3D de Ángela, pruebas en teléfono real y en Godot 4.8

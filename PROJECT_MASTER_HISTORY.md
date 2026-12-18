@@ -47,6 +47,12 @@ Todas validadas con scripts y capturas en Godot 4.4.1 (headless / Xvfb). **No** 
 7. **Cero gastos**: Godot 4 + GDScript + GitHub (mismo repositorio) + herramientas gratuitas. Sin assets de pago ni servicios externos. Viable en Android (cuidar luces, sombras, texturas, polígonos).
 8. Proteger el 2D: no eliminar nada; rama experimental dentro del mismo repositorio.
 
+### 4.3 El 3D es DEFINITIVO (2026-12-17) — VIGENTE
+- Decisión anterior (reemplazada): tratar el 3D como *experimento* (rama `experiment/3d-cabin`, opción de abandonarlo y volver al 2D, botón "Biblioteca 2D" dentro del 3D, comparar ambas versiones).
+- Nueva decisión: **la cabaña 3D es la continuidad oficial del juego**, no se evaluará para descartarla; se seguirá modificando y ampliando sobre ella.
+- Motivo: la creadora aprobó la dirección y quiere avanzar sobre esta base.
+- Consecuencias: se quitó el botón "Biblioteca 2D" del 3D; el botón del menú pasa a ser un *atajo de desarrollo* ("Atajo: ir al mundo 3D") para probar el 3D sin rejugar el capítulo 1 (se puede quitar al final); la rama experimental ya no es necesaria: se trabaja en `main`. La etiqueta `v2d-estable` se conserva como punto de restauración del capítulo 1 2D.
+
 ## 5. Decisiones técnicas del 3D (implementación)
 - **Todo procedural en GDScript** (sin modelos ni texturas externas): mallas low poly con color por vértice (`scripts/world3d/lowpoly.gd`), `MultiMesh` para árboles/hierba/flores, terreno de triángulos planos con colisión trimesh.
 - Motivo: cumple "sin costos ni apps nuevas", el repositorio queda ligero y es reproducible. **Limitación honesta**: un modelo hecho a mano en Blender con rig y animaciones de artista se verá mejor que uno procedural; Juli y Candy actuales son una interpretación fiel de las hojas de referencia, no una copia exacta.
@@ -57,16 +63,18 @@ Todas validadas con scripts y capturas en Godot 4.4.1 (headless / Xvfb). **No** 
 
 ## 6. Entregas del 3D
 - **Parte 1 (2026-12-17)** — mundo 3D de la cabaña jugable desde el menú ("Probar mundo 3D (directo)"): Juli y Candy 3D, cabaña con interior, entorno, controles táctiles/PC. 2D intacto.
-- **Parte 2 (pendiente)** — escena cinematográfica de Ángela en la biblioteca 2D + transición en espiral + entrada automática al 3D; botón "Entrar" en El Libro.
+- **Parte 2 (2026-12-17)** — escena cinematográfica de Ángela en la biblioteca 2D (diálogos aprobados, Juli se sienta, Candy se acomoda, el libro brilla, «Todo comienza aquí»), acercamiento de cámara, transición en espiral (shader `portal_swirl`) y entrada automática a la cabaña 3D; la cabaña aparece como "Capítulo 2" en El Libro con botón "Entrar". Probado con script (biblioteca → cabaña 3D) y capturas.
 - **Parte 3 (pendiente)** — pulido: expresiones, animaciones extra, afinar rendimiento en teléfono, ajustes según tu opinión.
 
 ## 7. Decisiones pendientes
 - Confirmar si el aspecto de Juli/Candy 3D procedural es suficiente o se prefiere modelar a mano en Blender (herramienta gratuita, pero es un flujo nuevo).
 - Música/sonido: el proyecto aún no tiene audio; `AudioManager` está listo para recibirlo.
-- Rama y GitHub: ver README (el asistente no puede ejecutar Git en tu repositorio; los commits/ramas los haces tú con GitHub Desktop).
+- Rama y GitHub: el asistente no puede ejecutar Git en tu repositorio; los commits y etiquetas los haces tú con GitHub Desktop.
+- Ángela: no existe hoja de referencia; su diseño actual (coletas castañas, cárdigan lila, vestido morado) es una propuesta provisional. Falta su modelo 3D si volverá a aparecer en el mundo 3D.
+- Música y sonido de la escena cinematográfica: aún no hay audio en el proyecto.
 
 ## 8. Registro de cambios
-- 2026-12-17: nombre corregido a ENTRE PÁGINAS; se crea este archivo; instrucción 3D v1 descartada; instrucción 3D v2 adoptada; Parte 1 del 3D entregada.
+- 2026-12-17: el 3D pasa a ser definitivo (4.3); Parte 2 entregada (Ángela + transición); nombre corregido a ENTRE PÁGINAS; se crea este archivo; instrucción 3D v1 descartada; instrucción 3D v2 adoptada; Parte 1 del 3D entregada.
 
 ---
 ## Apéndice A — Documento maestro original (sin modificar, título original "ENTRE LIBROS")

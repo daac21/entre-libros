@@ -64,7 +64,7 @@ text = "Continuar"
 custom_minimum_size = Vector2(360, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Probar mundo 3D (directo)"
+text = "Atajo: ir al mundo 3D"
 
 [node name="BtnQuit" type="Button" parent="Center/Box"]
 custom_minimum_size = Vector2(360, 72)

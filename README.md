@@ -14,8 +14,8 @@ Juli y su perrita Candy viven una aventura 2D entre libros mágicos y, después,
 1. Abre la carpeta en Godot 4 (renderer Mobile) y presiona **F5**.
 2. Menú principal:
    - **Nueva aventura / Continuar** → aventura 2D completa.
-   - **Probar mundo 3D (directo)** → la cabaña 3D sin tocar tu partida guardada.
-3. Dentro del 3D: botón **Biblioteca 2D** para volver al 2D y **Menú** para salir.
+   - **Atajo: ir al mundo 3D** → salta directo a la cabaña 3D (solo para desarrollo; no toca tu partida).
+3. Flujo normal: aventura 2D → regresas a la biblioteca → escena con Ángela → transición → mundo 3D.
 
 ## Controles
 - 2D (PC): A/D o flechas, ESPACIO saltar, E interactuar, ESC menú. En teléfono: botones en pantalla.
@@ -25,6 +25,6 @@ Juli y su perrita Candy viven una aventura 2D entre libros mágicos y, después,
 ## Estructura
 - `autoload/` sistemas globales · `scenes/` y `scripts/` 2D · `scripts/world3d/` + `scenes/worlds3d/` mundo 3D · `data/` misiones, ítems, diálogos, puzzles, capítulos (JSON) · `assets/shaders/` efectos.
 
-## Git (recomendado)
-- Antes de cambios grandes: commit en `main` + etiqueta `v2d-estable` (punto de restauración).
-- El trabajo 3D vive en la rama `experiment/3d-cabin` del mismo repositorio. Volver al 2D puro = cambiar a `main`.
+## Git
+- Punto de restauración del capítulo 1 en 2D: etiqueta `v2d-estable` (créala antes de aplicar los cambios 3D).
+- El 3D es la continuidad oficial del juego: se trabaja directamente en `main`.
