@@ -21,6 +21,7 @@ func _glow_color() -> Color:
 		"fragmento_rio": return Color(0.4, 0.8, 1.0)
 		"fragmento_luna": return Color(0.9, 0.9, 1.0)
 		"fragmento_raiz": return Color(1.0, 0.7, 0.4)
+		"collar_candy": return Color(0.75, 0.5, 1.0)
 		_: return Color(1.0, 0.9, 0.5)
 
 
@@ -29,6 +30,11 @@ func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 	for i in 4:
 		draw_circle(Vector2.ZERO, 46.0 - float(i) * 9.0, Color(g.r, g.g, g.b, 0.05 + 0.03 * float(i) + 0.03 * pulse))
+	if item_id == "collar_candy":
+		draw_arc(Vector2.ZERO, 15.0, 0, TAU, 22, Color(0.47, 0.27, 0.68), 7.0)
+		draw_circle(Vector2(0, 16), 6.0, Color(0.95, 0.85, 0.4))
+		draw_circle(Vector2(0, 16), 2.5, Color(0.7, 0.5, 0.15))
+		return
 	if item_id == "monoculo_buho":
 		draw_circle(Vector2.ZERO, 13.0, Color(0.7, 0.9, 1.0, 0.3))
 		draw_arc(Vector2.ZERO, 14.0, 0, TAU, 24, Color(0.9, 0.7, 0.2), 4.0)

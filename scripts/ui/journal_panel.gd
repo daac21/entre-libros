@@ -1,7 +1,9 @@
 extends CanvasLayer
-## Diario: misiones activas y mochila. Se reconstruye cada vez que se abre.
+## Diario: misiones activas y completadas, y la mochila con iconos. Se reconstruye al abrirse.
 
 signal closed
+
+const PickupVisualScript := preload("res://scripts/systems/pickup_visual.gd")
 
 
 func _ready() -> void:
@@ -49,19 +51,20 @@ func _build() -> void:
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 30)
 	root.add_child(cols)
-	cols.add_child(_column("Misiones", _quest_lines()))
-	cols.add_child(_column("Mochila", _item_lines()))
+	cols.add_child(_column("Misiones", _quest_rows()))
+	cols.add_child(_column("Mochila", _item_rows()))
 
 	var btn := Button.new()
 	btn.text = "Cerrar"
 	btn.custom_minimum_size = Vector2(260, 64)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.focus_mode = Control.FOCUS_NONE
 	btn.add_theme_font_size_override("font_size", 28)
 	btn.pressed.connect(close)
 	root.add_child(btn)
 
 
-func _column(title: String, lines: Array) -> Control:
+func _column(title: String, rows: Array) -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -71,43 +74,61 @@ func _column(title: String, lines: Array) -> Control:
 	box.add_theme_constant_override("separation", 6)
 	scroll.add_child(box)
 	box.add_child(_label(title, 30, Color(0.8, 0.65, 1.0)))
-	if lines.is_empty():
+	if rows.is_empty():
 		box.add_child(_label("(vacío)", 22, Color(1, 1, 1, 0.5)))
-	for l in lines:
-		box.add_child(_label(l["text"], l.get("size", 22), l.get("color", Color.WHITE)))
+	for r in rows:
+		box.add_child(r)
 	return scroll
 
 
-func _quest_lines() -> Array:
-	var out: Array = []
+func _quest_rows() -> Array:
+	var rows: Array = []
 	for q in QuestManager.get_journal():
-		out.append({"text": q["title"], "size": 26, "color": Color(1.0, 0.85, 0.45)})
+		rows.append(_label(q["title"], 26, Color(1.0, 0.85, 0.45)))
 		for o in q["objectives"]:
 			var t: String = "• " + o["text"]
 			if o["total"] > 0:
 				t += " (%d/%d)" % [o["have"], o["total"]]
 			if o["done"]:
-				out.append({"text": t + "  — hecho", "color": Color(0.5, 0.9, 0.55)})
+				rows.append(_label(t + "  — hecho", 22, Color(0.5, 0.9, 0.55)))
 			else:
-				out.append({"text": t})
-	return out
+				rows.append(_label(t, 22, Color.WHITE))
+	if not QuestManager.completed.is_empty():
+		rows.append(_label("Completadas", 24, Color(0.8, 0.65, 1.0)))
+		for id in QuestManager.completed:
+			rows.append(_label("• " + QuestManager.get_title(id), 20, Color(0.5, 0.9, 0.55, 0.85)))
+	return rows
 
 
-func _item_lines() -> Array:
-	var out: Array = []
+func _item_rows() -> Array:
+	var rows: Array = []
 	for id in Inventory.items.keys():
 		var n: int = Inventory.items[id]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(92, 70)
+		var icon := PickupVisualScript.new()
+		icon.item_id = id
+		icon.base = Vector2(46, 35)
+		icon.scale = Vector2(1.1, 1.1)
+		holder.add_child(icon)
+		row.add_child(holder)
+		var texts := VBoxContainer.new()
+		texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name := Inventory.item_name(id) + ("  x%d" % n if n > 1 else "")
-		out.append({"text": name, "size": 24, "color": Color(0.6, 0.9, 1.0)})
-		out.append({"text": Inventory.item_description(id), "size": 18, "color": Color(1, 1, 1, 0.7)})
-	return out
+		texts.add_child(_label(name, 24, Color(0.6, 0.9, 1.0), 320))
+		texts.add_child(_label(Inventory.item_description(id), 18, Color(1, 1, 1, 0.7), 320))
+		row.add_child(texts)
+		rows.append(row)
+	return rows
 
 
-func _label(text: String, size: int, color: Color) -> Label:
+func _label(text: String, size: int, color: Color, min_w: int = 400) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(400, 0)
+	l.custom_minimum_size = Vector2(min_w, 0)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l

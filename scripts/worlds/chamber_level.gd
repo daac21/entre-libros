@@ -85,6 +85,7 @@ func _on_cage(_by: Node) -> void:
 
 func _show_end() -> void:
 	GameState.set_flag("chapter1_complete")
+	WorldManager.unlock_world("capitulo_2")
 	GameState.current_world = "biblioteca"
 	SaveSystem.save_game()
 	juli.control_enabled = false

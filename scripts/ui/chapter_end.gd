@@ -41,6 +41,7 @@ func open() -> void:
 	box.add_child(_label("El Bosque de las Páginas Perdidas", 30, Color(0.85, 0.7, 1.0)))
 	box.add_child(_label("Candy está a salvo. Una marca mágica brilla en su pañuelo\ny el libro muestra una página nueva, todavía en blanco.", 24, Color(1, 1, 1, 0.85)))
 	box.add_child(_label("Fragmentos de página recuperados: 4/4", 22, Color(0.6, 0.9, 1.0)))
+	box.add_child(_label("Libro desbloqueado: Capítulo 2 (próximamente)", 22, Color(1.0, 0.85, 0.45)))
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 10)
 	box.add_child(spacer)
