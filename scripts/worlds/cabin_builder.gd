@@ -1,0 +1,668 @@
+extends RefCounted
+## Construye por código el mundo 3D de la cabaña (low poly estilizado, sin assets externos):
+## terreno, cabaña de troncos, interior amueblado, árboles, flores, hongos, fogata, etc.
+## Todo con color por vértice y MultiMesh para que sea ligero en Android.
+
+const LP := preload("res://scripts/world3d/lowpoly.gd")
+
+const LOG := Color(0.56, 0.34, 0.19)
+const LOG2 := Color(0.47, 0.27, 0.15)
+const PLANK := Color(0.70, 0.49, 0.29)
+const DARKWOOD := Color(0.33, 0.20, 0.12)
+const STONE := Color(0.56, 0.56, 0.62)
+const ROOF_A := Color(0.33, 0.23, 0.52)
+const ROOF_B := Color(0.27, 0.38, 0.60)
+const WALL_H := 2.9
+const PATH_AMP := 0.8
+
+const POI := {
+	"sign": Vector3(3.2, 0, 7.5),
+	"door": Vector3(0, 0, 3.7),
+	"campfire": Vector3(-8.0, 0, 7.5),
+	"doghouse": Vector3(-4.6, 0, 5.2),
+	"garden": Vector3(6.6, 0, 3.2),
+	"book": Vector3(-0.8, 0.8, 0.2),
+	"shelf": Vector3(-2.3, 0, -2.4),
+	"bed": Vector3(1.9, 0, -2.0),
+	"fireplace": Vector3(2.7, 0, -0.5),
+	"chest": Vector3(-2.7, 0, 2.2),
+	"potions": Vector3(-3.0, 0, 0.9),
+	"tree": Vector3(0, 0, -11.5),
+}
+
+
+static func path_x(z: float) -> float:
+	return sin(z * 0.2) * PATH_AMP
+
+
+static func terrain_height(x: float, z: float, n: FastNoiseLite) -> float:
+	var d := sqrt(x * x + z * z)
+	var h := n.get_noise_2d(x, z) * 2.4 + n.get_noise_2d(x * 2.4 + 40.0, z * 2.4) * 0.45
+	h += smoothf(22.0, 42.0, d) * 5.5
+	var flat := smoothf(9.0, 17.0, d)
+	var corridor := 1.0
+	if z > -1.0 and z < 38.0:
+		var near_path := smoothf(2.0, 6.0, absf(x - path_x(z)))
+		corridor = 1.0 - (1.0 - near_path) * smoothf(-1.0, 3.0, z) * smoothf(38.0, 30.0, z)
+	return h * flat * corridor
+
+
+static func smoothf(a: float, b: float, x: float) -> float:
+	return smoothstep(a, b, x)
+
+
+# ---------------------------------------------------------------- terreno
+static func build_terrain(parent: Node3D, n: FastNoiseLite) -> void:
+	var cells := 60
+	var cell := 1.4
+	var half := float(cells) * cell * 0.5
+	var b := LP.Builder.new(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for i in cells:
+		for j in cells:
+			var x0 := -half + float(i) * cell
+			var z0 := -half + float(j) * cell
+			var p00 := Vector3(x0, terrain_height(x0, z0, n), z0)
+			var p10 := Vector3(x0 + cell, terrain_height(x0 + cell, z0, n), z0)
+			var p01 := Vector3(x0, terrain_height(x0, z0 + cell, n), z0 + cell)
+			var p11 := Vector3(x0 + cell, terrain_height(x0 + cell, z0 + cell, n), z0 + cell)
+			b.tri(p00, p10, p01, _ground_color(p00, p10, p01, n, rng))
+			b.tri(p10, p11, p01, _ground_color(p10, p11, p01, n, rng))
+	var mi := LP.mesh_instance(b.build(), LP.vmat(0.95))
+	mi.name = "Terrain"
+	parent.add_child(mi)
+	mi.create_trimesh_collision()
+
+
+static func _ground_color(a: Vector3, b: Vector3, c: Vector3, n: FastNoiseLite, rng: RandomNumberGenerator) -> Color:
+	var m := (a + b + c) / 3.0
+	var t := n.get_noise_2d(m.x * 1.7 + 200.0, m.z * 1.7) * 0.5 + 0.5
+	var col := Color(0.20, 0.47, 0.22).lerp(Color(0.34, 0.60, 0.26), t)
+	col = col.lerp(Color(0.17, 0.46, 0.38), clampf(-m.y * 0.35, 0.0, 0.6))
+	var d := Vector2(m.x, m.z).length()
+	col = col.lerp(Color(0.16, 0.34, 0.26), smoothf(24.0, 40.0, d))
+	col = col.lerp(Color(0.52, 0.42, 0.27), smoothf(8.5, 5.0, d) * 0.85)       # tierra alrededor de la cabaña
+	if m.z > 0.0 and m.z < 36.0 and absf(m.x - path_x(m.z)) < 1.3:
+		col = col.lerp(Color(0.55, 0.45, 0.30), 0.7)                            # camino de tierra
+	var j := rng.randf_range(-0.035, 0.035)
+	return Color(col.r + j, col.g + j, col.b + j)
+
+
+# ---------------------------------------------------------------- cabaña
+static func build_cabin(parent: Node3D) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var b := LP.Builder.new(true)
+	var glass := LP.Builder.new(true)
+	# --- piso exterior (losa) y suelo interior de tablones
+	for k in 12:
+		var z := -2.85 + float(k) * 0.5
+		var c := PLANK.lerp(PLANK.darkened(0.12), rng.randf())
+		b.add(LP.box(Vector3(6.7, 0.07, 0.47)), LP.xf(Vector3(0, 0.0, z)), c)
+	# --- paredes de troncos con huecos (puerta y ventanas)
+	var cuts_front := [
+		{"a0": -0.8, "a1": 0.8, "y0": 0.0, "y1": 2.3},
+		{"a0": 1.55, "a1": 2.85, "y0": 0.95, "y1": 2.0},
+		{"a0": -2.85, "a1": -1.55, "y0": 0.95, "y1": 2.0},
+	]
+	var cuts_back := [{"a0": -0.65, "a1": 0.65, "y0": 0.95, "y1": 2.0}]
+	var cuts_left := [{"a0": -0.65, "a1": 0.65, "y0": 0.95, "y1": 2.0}]
+	var cuts_right := [{"a0": 1.5, "a1": 2.5, "y0": 0.95, "y1": 2.0}]
+	for k in 9:
+		var y := 0.17 + float(k) * 0.335
+		var even := k % 2 == 0
+		var fb: Array = [-3.85, 3.85] if even else [-3.2, 3.2]
+		var sd: Array = [-2.7, 2.7] if even else [-3.35, 3.35]
+		_log_row(b, rng, true, 3.0, fb[0], fb[1], cuts_front, y)
+		_log_row(b, rng, true, -3.0, fb[0], fb[1], cuts_back, y)
+		_log_row(b, rng, false, -3.5, sd[0], sd[1], cuts_left, y)
+		_log_row(b, rng, false, 3.5, sd[0], sd[1], cuts_right, y)
+	# --- techo a dos aguas (cumbrera a lo largo de Z; puerta en el hastial)
+	var ang := 26.0
+	var panel_len := 4.56
+	for side in [-1.0, 1.0]:
+		var center := Vector3(side * 2.05, 3.75, 0)
+		var pt := LP.xf(center, Vector3(0, 0, -side * ang))
+		b.add(LP.box(Vector3(panel_len, 0.16, 7.9)), pt, Color(0.25, 0.17, 0.12))
+		for r in 9:
+			var off := -panel_len * 0.5 + 0.28 + float(r) * 0.5
+			var col: Color = ROOF_A if r % 2 == 0 else ROOF_B
+			b.add(LP.box(Vector3(0.52, 0.07, 7.95)), pt * LP.xf(Vector3(off, 0.1, 0)), col)
+	b.add(LP.cyl(0.14, 0.14, 8.0, 6), LP.xf(Vector3(0, 4.78, 0), Vector3(90, 0, 0)), DARKWOOD)
+	for zf in [-3.0, 3.0]:
+		b.add(LP.prism(Vector3(7.2, 1.65, 0.3), 0.5), LP.xf(Vector3(0, 2.9 + 0.825, zf)), PLANK.darkened(0.1))
+		for q in 6:
+			b.add(LP.box(Vector3(0.05, 1.3, 0.04)), LP.xf(Vector3(-1.5 + float(q) * 0.6, 3.5, zf + signf(zf) * 0.17)), DARKWOOD)
+	# --- marcos de puerta y ventanas
+	b.add(LP.box(Vector3(0.14, 2.4, 0.42)), LP.xf(Vector3(-0.87, 1.2, 3.0)), DARKWOOD)
+	b.add(LP.box(Vector3(0.14, 2.4, 0.42)), LP.xf(Vector3(0.87, 1.2, 3.0)), DARKWOOD)
+	b.add(LP.box(Vector3(1.9, 0.16, 0.42)), LP.xf(Vector3(0, 2.38, 3.0)), DARKWOOD)
+	var wins := [
+		Vector3(2.2, 1.475, 3.0), Vector3(-2.2, 1.475, 3.0), Vector3(0, 1.475, -3.0),
+		Vector3(-3.5, 1.475, 0), Vector3(3.5, 1.475, 2.0),
+	]
+	for w in wins:
+		var side_wall := absf(w.x) > 3.0
+		var sz := Vector2(1.35, 1.1)
+		var rot := Vector3(0, 90, 0) if side_wall else Vector3.ZERO
+		_window(b, glass, w, sz, rot)
+	# --- porche: techito, postes, tapete, escalón
+	b.add(LP.box(Vector3(3.2, 0.12, 1.9)), LP.xf(Vector3(0, 2.75, 4.0), Vector3(10, 0, 0)), ROOF_A)
+	b.add(LP.box(Vector3(3.2, 0.06, 1.9)), LP.xf(Vector3(0, 2.82, 4.0), Vector3(10, 0, 0)), ROOF_B)
+	for px in [-1.45, 1.45]:
+		b.add(LP.cyl(0.09, 0.1, 2.6, 7), LP.xf(Vector3(px, 1.3, 4.7)), LOG)
+	b.add(LP.box(Vector3(1.4, 0.03, 0.9)), LP.xf(Vector3(0, 0.02, 3.8)), Color(0.55, 0.15, 0.25))
+	b.add(LP.box(Vector3(1.2, 0.03, 0.7)), LP.xf(Vector3(0, 0.035, 3.8)), Color(0.85, 0.65, 0.35))
+	# --- chimenea de piedra (exterior) + hogar (interior)
+	_stone_stack(b, rng, Vector3(4.06, 0, -0.5), Vector3(0.78, 5.15, 1.0))
+	_stone_stack(b, rng, Vector3(3.0, 0, -0.5), Vector3(0.62, 1.55, 1.8))
+	b.add(LP.box(Vector3(0.95, 0.2, 1.2)), LP.xf(Vector3(4.06, 5.2, -0.5)), STONE.darkened(0.25))
+	# --- techo interior y vigas
+	b.add(LP.box(Vector3(7.0, 0.1, 6.0)), LP.xf(Vector3(0, 2.88, 0)), PLANK.darkened(0.2))
+	for z in [-2.0, 0.0, 2.0]:
+		b.add(LP.box(Vector3(7.1, 0.2, 0.2)), LP.xf(Vector3(0, 2.76, z)), DARKWOOD)
+	var mi := LP.mesh_instance(b.build(), LP.vmat(0.9, 0.12))
+	mi.name = "CabinShell"
+	parent.add_child(mi)
+	var gm := LP.mesh_instance(glass.build(), LP.emissive(Color(1.0, 0.8, 0.5), 0.85))
+	gm.name = "Windows"
+	parent.add_child(gm)
+	# --- colisiones de paredes y suelo
+	LP.box_collider(parent, Vector3(0, -0.02, 0), Vector3(7.0, 0.12, 6.2))
+	LP.box_collider(parent, Vector3(-2.35, 1.5, 3.0), Vector3(3.1, 3.0, 0.4))
+	LP.box_collider(parent, Vector3(2.35, 1.5, 3.0), Vector3(3.1, 3.0, 0.4))
+	LP.box_collider(parent, Vector3(0, 2.7, 3.0), Vector3(1.7, 0.6, 0.4))
+	LP.box_collider(parent, Vector3(0, 1.5, -3.0), Vector3(7.4, 3.0, 0.4))
+	LP.box_collider(parent, Vector3(-3.5, 1.5, 0), Vector3(0.4, 3.0, 6.4))
+	LP.box_collider(parent, Vector3(3.5, 1.5, 0), Vector3(0.4, 3.0, 6.4))
+	LP.box_collider(parent, Vector3(4.06, 2.5, -0.5), Vector3(0.9, 5.0, 1.1))
+	# --- puerta con bisagra
+	var door := Node3D.new()
+	door.name = "Door"
+	door.position = Vector3(-0.78, 0, 3.0)
+	parent.add_child(door)
+	var db := LP.Builder.new(true)
+	for k in 5:
+		db.add(LP.box(Vector3(0.3, 2.2, 0.1)), LP.xf(Vector3(0.15 + float(k) * 0.3, 1.1, 0)), PLANK.lerp(LOG, 0.25 * float(k % 2)))
+	db.add(LP.box(Vector3(1.5, 0.1, 0.13)), LP.xf(Vector3(0.75, 0.5, 0)), DARKWOOD)
+	db.add(LP.box(Vector3(1.5, 0.1, 0.13)), LP.xf(Vector3(0.75, 1.75, 0)), DARKWOOD)
+	db.add(LP.sphere(0.06, 8, 4), LP.xf(Vector3(1.32, 1.05, -0.1)), Color(0.9, 0.75, 0.3))
+	db.add(LP.sphere(0.06, 8, 4), LP.xf(Vector3(1.32, 1.05, 0.1)), Color(0.9, 0.75, 0.3))
+	door.add_child(LP.mesh_instance(db.build(), LP.vmat(0.85, 0.1)))
+	var door_body := StaticBody3D.new()
+	var dcs := CollisionShape3D.new()
+	var dshape := BoxShape3D.new()
+	dshape.size = Vector3(1.5, 2.2, 0.14)
+	dcs.shape = dshape
+	dcs.position = Vector3(0.75, 1.1, 0)
+	door_body.add_child(dcs)
+	door.add_child(door_body)
+	return {"door": door, "door_shape": dcs}
+
+
+static func _log_row(b, rng: RandomNumberGenerator, along_x: bool, fixed: float, a0: float, a1: float, cuts: Array, y: float) -> void:
+	var blocked: Array = []
+	for c in cuts:
+		if y >= c["y0"] - 0.05 and y <= c["y1"] + 0.05:
+			blocked.append(Vector2(c["a0"], c["a1"]))
+	blocked.sort_custom(func(p, q): return p.x < q.x)
+	var cur := a0
+	var segs: Array = []
+	for r in blocked:
+		if r.x > cur:
+			segs.append(Vector2(cur, r.x))
+		cur = maxf(cur, r.y)
+	if cur < a1:
+		segs.append(Vector2(cur, a1))
+	for s in segs:
+		var length: float = s.y - s.x
+		if length < 0.1:
+			continue
+		var mid: float = (s.x + s.y) * 0.5
+		var col := LOG.lerp(LOG2, rng.randf())
+		var pos := Vector3(mid, y, fixed) if along_x else Vector3(fixed, y, mid)
+		var rot := Vector3(0, 0, 90) if along_x else Vector3(90, 0, 0)
+		b.add(LP.cyl(0.17, 0.17, length, 7), LP.xf(pos, rot), col)
+
+
+static func _window(b, glass, center: Vector3, size: Vector2, rot: Vector3) -> void:
+	var t := LP.xf(center, rot)
+	var wood := DARKWOOD.lightened(0.1)
+	b.add(LP.box(Vector3(size.x + 0.2, 0.1, 0.3)), t * LP.xf(Vector3(0, size.y * 0.5 + 0.05, 0)), wood)
+	b.add(LP.box(Vector3(size.x + 0.3, 0.1, 0.4)), t * LP.xf(Vector3(0, -size.y * 0.5 - 0.05, 0.05)), wood)
+	b.add(LP.box(Vector3(0.1, size.y, 0.3)), t * LP.xf(Vector3(-size.x * 0.5 - 0.05, 0, 0)), wood)
+	b.add(LP.box(Vector3(0.1, size.y, 0.3)), t * LP.xf(Vector3(size.x * 0.5 + 0.05, 0, 0)), wood)
+	b.add(LP.box(Vector3(0.05, size.y, 0.12)), t, wood)
+	b.add(LP.box(Vector3(size.x, 0.05, 0.12)), t, wood)
+	glass.add(LP.box(Vector3(size.x, size.y, 0.06)), t, Color(1.0, 0.8, 0.5))
+	for s in [-1.0, 1.0]:
+		b.add(LP.box(Vector3(0.38, size.y + 0.1, 0.06)), t * LP.xf(Vector3(s * (size.x * 0.5 + 0.28), 0, 0.12), Vector3(0, s * 22, 0)), Color(0.20, 0.50, 0.55))
+	# macetero con flores
+	b.add(LP.box(Vector3(size.x + 0.3, 0.2, 0.3)), t * LP.xf(Vector3(0, -size.y * 0.5 - 0.22, 0.3)), DARKWOOD)
+	var fcol := [Color(1.0, 0.45, 0.6), Color(1.0, 0.85, 0.35), Color(0.8, 0.5, 1.0)]
+	for q in 6:
+		var fx := -size.x * 0.42 + float(q) * (size.x * 0.84 / 5.0)
+		b.add(LP.sphere(0.07, 8, 4), t * LP.xf(Vector3(fx, -size.y * 0.5 - 0.06, 0.3)), fcol[q % 3])
+		b.add(LP.sphere(0.06, 6, 3), t * LP.xf(Vector3(fx + 0.04, -size.y * 0.5 - 0.1, 0.3)), Color(0.25, 0.6, 0.3))
+
+
+static func _stone_stack(b, rng: RandomNumberGenerator, base: Vector3, size: Vector3) -> void:
+	var rows := int(size.y / 0.3)
+	for r in rows:
+		var y := 0.15 + float(r) * 0.3
+		var n := 3
+		for k in n:
+			var w := size.z / float(n)
+			var c := STONE.lerp(STONE.darkened(0.2), rng.randf())
+			var off := 0.0 if r % 2 == 0 else w * 0.5
+			var z := base.z - size.z * 0.5 + w * (float(k) + 0.5) + off - (w * 0.5 if r % 2 == 1 else 0.0)
+			b.add(LP.box(Vector3(size.x - 0.04 * float(r % 2), 0.27, w - 0.03)), LP.xf(Vector3(base.x, y, z)), c)
+
+
+# ---------------------------------------------------------------- interior
+static func build_interior(parent: Node3D) -> void:
+	var b := LP.Builder.new(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var em := LP.Builder.new(true)
+	# alfombra
+	b.add(LP.cyl(1.55, 1.55, 0.03, 20), LP.xf(Vector3(0, 0.06, 0.6)), Color(0.45, 0.22, 0.58))
+	b.add(LP.cyl(1.2, 1.2, 0.035, 20), LP.xf(Vector3(0, 0.065, 0.6)), Color(0.85, 0.68, 0.38))
+	b.add(LP.cyl(0.85, 0.85, 0.04, 20), LP.xf(Vector3(0, 0.07, 0.6)), Color(0.30, 0.55, 0.60))
+	# mesa y sillas
+	b.add(LP.box(Vector3(1.35, 0.08, 0.85)), LP.xf(Vector3(-0.8, 0.78, 0.2)), PLANK)
+	for lx in [-1.4, -0.2]:
+		for lz in [-0.15, 0.55]:
+			b.add(LP.cyl(0.05, 0.06, 0.75, 6), LP.xf(Vector3(lx, 0.38, lz)), DARKWOOD)
+	for cz in [1.0, -0.6]:
+		b.add(LP.box(Vector3(0.5, 0.06, 0.5)), LP.xf(Vector3(-0.8, 0.45, cz)), PLANK.darkened(0.1))
+		b.add(LP.box(Vector3(0.5, 0.55, 0.06)), LP.xf(Vector3(-0.8, 0.78, cz + (0.22 if cz > 0 else -0.22))), PLANK.darkened(0.1))
+		for lx in [-1.0, -0.6]:
+			b.add(LP.cyl(0.03, 0.03, 0.45, 5), LP.xf(Vector3(lx, 0.22, cz)), DARKWOOD)
+	# objetos sobre la mesa: libro abierto, taza, tintero con pluma, planta, vela
+	b.add(LP.box(Vector3(0.36, 0.03, 0.26)), LP.xf(Vector3(-0.95, 0.84, 0.2), Vector3(0, 12, 0)), Color(0.40, 0.15, 0.25))
+	em.add(LP.box(Vector3(0.16, 0.012, 0.22)), LP.xf(Vector3(-1.03, 0.862, 0.2), Vector3(0, 12, -4)), Color(1.0, 0.95, 0.75))
+	em.add(LP.box(Vector3(0.16, 0.012, 0.22)), LP.xf(Vector3(-0.87, 0.862, 0.2), Vector3(0, 12, 4)), Color(1.0, 0.95, 0.75))
+	b.add(LP.cyl(0.055, 0.04, 0.09, 8), LP.xf(Vector3(-0.45, 0.87, 0.35)), Color(0.95, 0.9, 0.85))
+	b.add(LP.torus(0.012, 0.03, 8, 4), LP.xf(Vector3(-0.39, 0.87, 0.35), Vector3(90, 0, 0)), Color(0.95, 0.9, 0.85))
+	b.add(LP.cyl(0.05, 0.06, 0.1, 8), LP.xf(Vector3(-0.6, 0.87, -0.05)), Color(0.15, 0.2, 0.45))
+	b.add(LP.capsule(0.01, 0.34, 5, 2), LP.xf(Vector3(-0.58, 0.99, -0.05), Vector3(15, 0, 25)), Color(0.9, 0.35, 0.5))
+	b.add(LP.cyl(0.07, 0.055, 0.1, 8), LP.xf(Vector3(-1.25, 0.87, -0.1)), Color(0.75, 0.4, 0.25))
+	for k in 4:
+		b.add(LP.sphere(0.07, 8, 4), LP.xf(Vector3(-1.25 + sin(float(k) * 1.6) * 0.05, 0.98 + float(k) * 0.02, -0.1 + cos(float(k) * 1.6) * 0.05), Vector3.ZERO, Vector3(1, 0.5, 1)), Color(0.3, 0.7, 0.4))
+	b.add(LP.cyl(0.03, 0.035, 0.16, 7), LP.xf(Vector3(-0.35, 0.9, -0.2)), Color(0.98, 0.95, 0.85))
+	em.add(LP.cone_flame(), LP.xf(Vector3(-0.35, 1.0, -0.2)), Color(1.0, 0.8, 0.3))
+	# estantería con libros y frascos
+	b.add(LP.box(Vector3(1.9, 2.2, 0.42)), LP.xf(Vector3(-2.3, 1.1, -2.62)), DARKWOOD)
+	for lv in 5:
+		var y := 0.15 + float(lv) * 0.46
+		b.add(LP.box(Vector3(1.8, 0.05, 0.4)), LP.xf(Vector3(-2.3, y, -2.58)), PLANK)
+		var x := -3.15
+		while x < -1.5:
+			var w := rng.randf_range(0.06, 0.14)
+			var h := rng.randf_range(0.22, 0.38)
+			if lv == 3 and rng.randf() < 0.18:
+				b.add(LP.cyl(0.07, 0.08, 0.2, 8), LP.xf(Vector3(x, y + 0.13, -2.55)), Color(0.5, 0.8, 0.9))
+				x += 0.2
+				continue
+			var col: Color = [Color(0.62, 0.15, 0.2), Color(0.2, 0.32, 0.55), Color(0.25, 0.5, 0.32), Color(0.5, 0.3, 0.62), Color(0.78, 0.55, 0.2)][rng.randi() % 5]
+			b.add(LP.box(Vector3(w, h, 0.26)), LP.xf(Vector3(x + w * 0.5, y + 0.025 + h * 0.5, -2.55), Vector3(0, 0, rng.randf_range(-3, 3))), col)
+			x += w + 0.01
+	# cama con colcha de retazos
+	b.add(LP.box(Vector3(1.15, 0.28, 2.1)), LP.xf(Vector3(2.2, 0.2, -1.85)), DARKWOOD)
+	b.add(LP.box(Vector3(1.05, 0.2, 1.95)), LP.xf(Vector3(2.2, 0.44, -1.85)), Color(0.96, 0.93, 0.85))
+	for gx in 3:
+		for gz in 5:
+			var cols := [Color(0.55, 0.3, 0.7), Color(0.25, 0.55, 0.6), Color(0.85, 0.5, 0.55), Color(0.9, 0.75, 0.4)]
+			b.add(LP.box(Vector3(0.34, 0.05, 0.34)), LP.xf(Vector3(1.88 + float(gx) * 0.32, 0.56, -1.4 - float(gz) * 0.32 + 0.05)), cols[(gx + gz) % 4])
+	b.add(LP.capsule(0.12, 0.7, 8, 3), LP.xf(Vector3(2.2, 0.63, -2.7), Vector3(0, 0, 90)), Color(0.98, 0.95, 0.9))
+	b.add(LP.box(Vector3(1.2, 0.9, 0.1)), LP.xf(Vector3(2.2, 0.7, -2.88)), DARKWOOD)
+	# cofre
+	b.add(LP.box(Vector3(0.9, 0.5, 0.55)), LP.xf(Vector3(-2.7, 0.27, 2.25)), Color(0.42, 0.25, 0.14))
+	b.add(LP.cyl(0.275, 0.275, 0.9, 10), LP.xf(Vector3(-2.7, 0.52, 2.25), Vector3(0, 0, 90), Vector3(1, 1, 1.0)), Color(0.46, 0.28, 0.15))
+	b.add(LP.box(Vector3(0.1, 0.18, 0.06)), LP.xf(Vector3(-2.7, 0.55, 1.97)), Color(0.92, 0.75, 0.3))
+	for bx in [-3.0, -2.4]:
+		b.add(LP.box(Vector3(0.06, 0.52, 0.58)), LP.xf(Vector3(bx, 0.27, 2.25)), Color(0.35, 0.35, 0.42))
+	# repisa con pociones (pared izquierda)
+	b.add(LP.box(Vector3(0.3, 0.06, 1.5)), LP.xf(Vector3(-3.28, 1.55, 0.9)), PLANK)
+	b.add(LP.box(Vector3(0.3, 0.06, 1.5)), LP.xf(Vector3(-3.28, 1.1, 0.9)), PLANK)
+	var potion := [Color(0.9, 0.3, 0.55), Color(0.3, 0.8, 0.9), Color(0.7, 0.4, 1.0), Color(0.95, 0.8, 0.3), Color(0.4, 0.9, 0.5)]
+	for k in 5:
+		var z := 0.35 + float(k) * 0.28
+		em.add(LP.sphere(0.075, 8, 4), LP.xf(Vector3(-3.26, 1.64, z)), potion[k])
+		b.add(LP.cyl(0.025, 0.03, 0.08, 6), LP.xf(Vector3(-3.26, 1.74, z)), Color(0.6, 0.45, 0.3))
+		b.add(LP.cyl(0.05, 0.06, 0.2, 8), LP.xf(Vector3(-3.26, 1.2, z)), Color(0.95, 0.95, 0.85))
+	# planta grande y hierbas colgantes
+	b.add(LP.cyl(0.22, 0.17, 0.35, 8), LP.xf(Vector3(2.8, 0.18, 2.3)), Color(0.78, 0.42, 0.28))
+	for k in 7:
+		var a := float(k) / 7.0 * TAU
+		b.add(LP.sphere(0.2, 8, 4), LP.xf(Vector3(2.8 + cos(a) * 0.22, 0.75 + float(k % 3) * 0.2, 2.3 + sin(a) * 0.22), Vector3(0, -a * 57.0, 30), Vector3(1.6, 0.18, 0.7)), Color(0.22, 0.62, 0.35).lerp(Color(0.4, 0.78, 0.4), float(k % 2)))
+	for hx in [-2.4, -1.9, 2.6]:
+		b.add(LP.cyl(0.01, 0.01, 0.3, 4), LP.xf(Vector3(hx, 2.65, -2.8)), Color(0.4, 0.3, 0.2))
+		b.add(LP.cone(0.1, 0.4), LP.xf(Vector3(hx, 2.35, -2.8), Vector3(180, 0, 0)), Color(0.45, 0.62, 0.3))
+	# hogar: abertura oscura, troncos y brasas
+	b.add(LP.box(Vector3(0.2, 1.0, 1.1)), LP.xf(Vector3(2.52, 0.55, -0.5)), Color(0.08, 0.06, 0.07))
+	b.add(LP.capsule(0.07, 0.8, 8, 3), LP.xf(Vector3(2.56, 0.12, -0.5), Vector3(90, 0, 0)), Color(0.35, 0.2, 0.12))
+	b.add(LP.capsule(0.07, 0.8, 8, 3), LP.xf(Vector3(2.56, 0.22, -0.3), Vector3(75, 0, 0)), Color(0.3, 0.18, 0.1))
+	for k in 3:
+		em.add(LP.cone(0.12 - float(k) * 0.02, 0.5 + float(k) * 0.1), LP.xf(Vector3(2.58, 0.4 + float(k) * 0.05, -0.75 + float(k) * 0.25)), Color(1.0, 0.55 - float(k) * 0.1, 0.15))
+	b.add(LP.box(Vector3(0.35, 0.08, 1.9)), LP.xf(Vector3(2.7, 1.62, -0.5)), PLANK.darkened(0.1))
+	b.add(LP.sphere(0.09, 8, 4), LP.xf(Vector3(2.7, 1.72, -1.1)), Color(0.9, 0.85, 0.7))
+	b.add(LP.box(Vector3(0.12, 0.2, 0.16)), LP.xf(Vector3(2.7, 1.76, 0.0)), Color(0.5, 0.2, 0.2))
+	# farol colgante del techo
+	b.add(LP.cyl(0.01, 0.01, 0.5, 4), LP.xf(Vector3(0, 2.62, 0.4)), Color(0.15, 0.12, 0.1))
+	b.add(LP.cyl(0.13, 0.1, 0.26, 6), LP.xf(Vector3(0, 2.25, 0.4)), Color(0.2, 0.17, 0.14))
+	em.add(LP.sphere(0.1, 8, 4), LP.xf(Vector3(0, 2.25, 0.4)), Color(1.0, 0.85, 0.5))
+	var shell := LP.mesh_instance(b.build(), LP.vmat(0.9, 0.1))
+	shell.name = "InteriorProps"
+	parent.add_child(shell)
+	var glow := LP.mesh_instance(em.build(), LP.emissive(Color(1.0, 0.82, 0.5), 1.3))
+	glow.material_override = _vcolor_emissive()
+	glow.name = "InteriorGlow"
+	parent.add_child(glow)
+	# colisiones de muebles
+	LP.box_collider(parent, Vector3(-0.8, 0.4, 0.2), Vector3(1.4, 0.9, 0.9))
+	LP.box_collider(parent, Vector3(-2.3, 1.1, -2.6), Vector3(1.9, 2.2, 0.45))
+	LP.box_collider(parent, Vector3(2.2, 0.35, -1.85), Vector3(1.2, 0.7, 2.1))
+	LP.box_collider(parent, Vector3(-2.7, 0.3, 2.25), Vector3(0.95, 0.6, 0.6))
+	LP.box_collider(parent, Vector3(2.9, 0.8, -0.5), Vector3(0.8, 1.6, 1.9))
+	LP.box_collider(parent, Vector3(2.8, 0.5, 2.3), Vector3(0.5, 1.0, 0.5))
+
+
+static func _vcolor_emissive() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.emission_enabled = true
+	m.emission_energy_multiplier = 1.4
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	m.emission = Color(0.55, 0.45, 0.3)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+# ---------------------------------------------------------------- exterior
+static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 314
+	var out := {"lights": [], "page_points": [], "tree_sets": []}
+	var b := LP.Builder.new(true)
+	var em := LP.Builder.new(true)
+	# --- camino de piedras
+	var z := 5.2
+	while z < 35.0:
+		var r := rng.randf_range(0.42, 0.62)
+		var px := path_x(z) + rng.randf_range(-0.12, 0.12)
+		b.add(LP.cyl(r, r * 1.05, 0.1, 7), LP.xf(Vector3(px, 0.03, z), Vector3(0, rng.randf() * 90.0, 0)), Color(0.60, 0.60, 0.66).lerp(Color(0.45, 0.5, 0.5), rng.randf()))
+		z += rng.randf_range(0.85, 1.1)
+	# --- cerca baja a los lados del camino
+	for side in [-1.0, 1.0]:
+		var fz := 6.0
+		while fz < 17.0:
+			var fx: float = side * 4.4 + path_x(fz) * 0.2
+			b.add(LP.box(Vector3(0.14, 1.0, 0.14)), LP.xf(Vector3(fx, 0.5, fz)), PLANK.darkened(0.15))
+			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.8, fz + 1.0)), PLANK)
+			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.45, fz + 1.0)), PLANK)
+			fz += 2.0
+	# --- letrero con flechas
+	var sg: Vector3 = POI["sign"]
+	b.add(LP.cyl(0.07, 0.08, 1.7, 6), LP.xf(sg + Vector3(0, 0.85, 0)), LOG2)
+	b.add(LP.box(Vector3(1.1, 0.3, 0.06)), LP.xf(sg + Vector3(0.3, 1.5, 0), Vector3(0, -6, 3)), PLANK)
+	b.add(LP.prism(Vector3(0.3, 0.3, 0.06), 0.5), LP.xf(sg + Vector3(0.95, 1.5, 0), Vector3(0, -6, -90)), PLANK)
+	b.add(LP.box(Vector3(0.9, 0.26, 0.06)), LP.xf(sg + Vector3(-0.2, 1.1, 0), Vector3(0, 8, -3)), PLANK.darkened(0.12))
+	# --- farolas con luz
+	for lp in [Vector3(-1.9, 0, 9.0), Vector3(2.0, 0, 15.0), Vector3(-1.5, 0, 4.6)]:
+		b.add(LP.cyl(0.05, 0.07, 2.0, 6), LP.xf(lp + Vector3(0, 1.0, 0)), Color(0.18, 0.14, 0.12))
+		b.add(LP.cyl(0.15, 0.09, 0.28, 6), LP.xf(lp + Vector3(0, 2.1, 0)), Color(0.2, 0.17, 0.14))
+		em.add(LP.sphere(0.11, 8, 4), LP.xf(lp + Vector3(0, 2.1, 0)), Color(1.0, 0.82, 0.45))
+		out["lights"].append({"pos": lp + Vector3(0, 2.1, 0), "range": 8.0, "energy": 0.8, "color": Color(1.0, 0.8, 0.5)})
+	# --- fogata con troncos-asiento
+	var cf: Vector3 = POI["campfire"]
+	for k in 8:
+		var a := float(k) / 8.0 * TAU
+		b.add(LP.sphere(0.2, 6, 3), LP.xf(cf + Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3.ZERO, Vector3(1, 0.7, 1)), Color(0.5, 0.5, 0.56).lerp(Color(0.38, 0.38, 0.44), rng.randf()))
+	for k in 3:
+		b.add(LP.capsule(0.07, 0.8, 7, 3), LP.xf(cf + Vector3(0, 0.15, 0), Vector3(80, k * 60.0, 0)), Color(0.3, 0.18, 0.1))
+	for k in 3:
+		em.add(LP.cone(0.18 - float(k) * 0.04, 0.6 + float(k) * 0.1, 6), LP.xf(cf + Vector3(sin(float(k) * 2.0) * 0.05, 0.4 + float(k) * 0.05, cos(float(k) * 2.0) * 0.05)), Color(1.0, 0.55 - float(k) * 0.1, 0.12))
+	for a in [0.5, 2.7, 4.4]:
+		b.add(LP.cyl(0.22, 0.22, 0.4, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.2, sin(a) * 2.0)), LOG.lerp(LOG2, rng.randf()))
+		b.add(LP.cyl(0.19, 0.19, 0.04, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.41, sin(a) * 2.0)), PLANK)
+	out["lights"].append({"pos": cf + Vector3(0, 0.9, 0), "range": 9.0, "energy": 1.6, "color": Color(1.0, 0.6, 0.3), "flicker": true})
+	# --- casita de Candy
+	var dh: Vector3 = POI["doghouse"]
+	b.add(LP.box(Vector3(1.1, 0.8, 1.2)), LP.xf(dh + Vector3(0, 0.4, 0)), Color(0.78, 0.35, 0.35))
+	b.add(LP.prism(Vector3(1.4, 0.55, 1.3), 0.5), LP.xf(dh + Vector3(0, 1.07, 0), Vector3(0, 90, 0)), ROOF_A)
+	b.add(LP.cyl(0.3, 0.3, 0.1, 10), LP.xf(dh + Vector3(0, 0.3, 0.6), Vector3(90, 0, 0)), Color(0.12, 0.08, 0.1))
+	b.add(LP.box(Vector3(0.6, 0.35, 0.1)), LP.xf(dh + Vector3(0, 0.17, 0.6)), Color(0.12, 0.08, 0.1))
+	b.add(LP.box(Vector3(0.5, 0.14, 0.05)), LP.xf(dh + Vector3(0, 0.78, 0.63)), Color(0.97, 0.9, 0.7))
+	b.add(LP.cyl(0.2, 0.15, 0.1, 10), LP.xf(dh + Vector3(0.9, 0.05, 0.9)), Color(0.45, 0.25, 0.6))
+	# --- huerto con calabazas y verduras
+	var gd: Vector3 = POI["garden"]
+	b.add(LP.box(Vector3(3.0, 0.3, 1.6)), LP.xf(gd + Vector3(0, 0.15, 0)), LOG2)
+	b.add(LP.box(Vector3(2.8, 0.1, 1.4)), LP.xf(gd + Vector3(0, 0.3, 0)), Color(0.28, 0.17, 0.12))
+	for k in 5:
+		b.add(LP.sphere(0.24, 9, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.5, 0.35 - float(k % 2) * 0.1), Vector3(0, rng.randf() * 90.0, 0), Vector3(1.15, 0.85, 1.15)), Color(0.96, 0.52, 0.12).lerp(Color(0.85, 0.4, 0.1), rng.randf()))
+		b.add(LP.cyl(0.03, 0.04, 0.1, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.74, 0.35 - float(k % 2) * 0.1)), Color(0.3, 0.5, 0.2))
+	for k in 5:
+		b.add(LP.sphere(0.2, 8, 4), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.45, -0.35)), Color(0.35, 0.68, 0.34).lerp(Color(0.5, 0.78, 0.4), rng.randf()))
+	# --- leña apilada junto a la cabaña, tocón con hacha
+	for row in 3:
+		for k in (4 - row):
+			b.add(LP.cyl(0.14, 0.14, 1.0, 7), LP.xf(Vector3(-4.35, 0.15 + float(row) * 0.27, 0.3 + float(k) * 0.3 + float(row) * 0.15), Vector3(90, 0, 0)), LOG.lerp(PLANK, rng.randf()))
+	b.add(LP.cyl(0.35, 0.4, 0.5, 8), LP.xf(Vector3(-5.0, 0.25, 4.3)), LOG2)
+	b.add(LP.cyl(0.33, 0.33, 0.03, 8), LP.xf(Vector3(-5.0, 0.51, 4.3)), PLANK)
+	b.add(LP.box(Vector3(0.06, 0.75, 0.06)), LP.xf(Vector3(-5.0, 0.8, 4.3), Vector3(0, 0, 20)), LOG)
+	b.add(LP.box(Vector3(0.25, 0.18, 0.04)), LP.xf(Vector3(-4.88, 1.1, 4.3), Vector3(0, 0, 20)), Color(0.7, 0.72, 0.78))
+	# --- barril, cajas y mecedora en el porche
+	b.add(LP.cyl(0.34, 0.3, 0.75, 9), LP.xf(Vector3(1.9, 0.38, 4.6)), Color(0.5, 0.3, 0.17))
+	for h in [0.2, 0.55]:
+		b.add(LP.cyl(0.355, 0.355, 0.05, 9), LP.xf(Vector3(1.9, h, 4.6)), Color(0.3, 0.3, 0.36))
+	b.add(LP.box(Vector3(0.6, 0.5, 0.6)), LP.xf(Vector3(2.3, 0.25, 3.7), Vector3(0, 20, 0)), PLANK)
+	b.add(LP.box(Vector3(0.45, 0.4, 0.45)), LP.xf(Vector3(2.4, 0.7, 3.7), Vector3(0, -10, 0)), PLANK.darkened(0.15))
+	b.add(LP.box(Vector3(0.6, 0.06, 0.6)), LP.xf(Vector3(-2.2, 0.5, 4.2)), PLANK)
+	b.add(LP.box(Vector3(0.6, 0.7, 0.06)), LP.xf(Vector3(-2.2, 0.88, 4.5), Vector3(-12, 0, 0)), PLANK)
+	for rx in [-2.45, -1.95]:
+		b.add(LP.torus(0.8, 0.86, 14, 4), LP.xf(Vector3(rx, 0.22, 4.2), Vector3(0, 0, 90), Vector3(1, 0.16, 0.6)), DARKWOOD)
+	# --- gran árbol de las páginas (detrás de la cabaña)
+	var tp: Vector3 = POI["tree"]
+	b.add(LP.cyl(0.8, 1.2, 7.0, 9), LP.xf(tp + Vector3(0, 3.5, 0)), Color(0.34, 0.22, 0.2))
+	for k in 5:
+		var a := float(k) / 5.0 * TAU
+		b.add(LP.capsule(0.22, 2.2, 6, 2), LP.xf(tp + Vector3(cos(a) * 1.15, 0.3, sin(a) * 1.15), Vector3(sin(a) * 40.0, 0, -cos(a) * 40.0)), Color(0.30, 0.19, 0.18))
+	var canopy := LP.Builder.new(true)
+	for k in 12:
+		var a := float(k) / 12.0 * TAU
+		var r := 2.8 + rng.randf() * 1.6
+		canopy.add(LP.sphere(rng.randf_range(2.0, 2.8), 9, 5), LP.xf(tp + Vector3(cos(a) * r, 7.4 + rng.randf() * 2.2, sin(a) * r)), Color(0.14, 0.50, 0.50).lerp(Color(0.40, 0.30, 0.72), rng.randf()))
+	canopy.add(LP.sphere(3.2, 10, 5), LP.xf(tp + Vector3(0, 9.3, 0)), Color(0.16, 0.56, 0.52))
+	var cm := LP.mesh_instance(canopy.build(), _glow_leaf_material())
+	cm.name = "GreatTreeCanopy"
+	parent.add_child(cm)
+	var pg := LP.Builder.new(true)
+	for k in 40:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(1.5, 5.0)
+		var hp := tp + Vector3(cos(a) * r, rng.randf_range(4.5, 7.5), sin(a) * r)
+		pg.add(LP.box(Vector3(0.025, rng.randf_range(0.6, 1.8), 0.025)), LP.xf(hp + Vector3(0, 0.4, 0)), Color(0.85, 0.8, 0.65))
+		pg.add(LP.box(Vector3(0.26, 0.34, 0.015)), LP.xf(hp - Vector3(0, 0.55, 0), Vector3(0, rng.randf() * 180.0, rng.randf_range(-12, 12))), Color(0.98, 0.94, 0.8))
+	parent.add_child(LP.mesh_instance(pg.build(), _vcolor_emissive()))
+	LP.box_collider(parent, tp + Vector3(0, 3, 0), Vector3(2.0, 6.0, 2.0))
+	# --- bosque (MultiMesh): pinos y árboles redondos
+	var pine := _make_pine()
+	var round_a := _make_round([Color(0.14, 0.42, 0.26), Color(0.22, 0.55, 0.30), Color(0.32, 0.67, 0.32), Color(0.46, 0.79, 0.38)], Color(0.38, 0.24, 0.16))
+	var round_b := _make_round([Color(0.55, 0.30, 0.50), Color(0.74, 0.42, 0.57), Color(0.90, 0.58, 0.65), Color(0.98, 0.75, 0.75)], Color(0.42, 0.26, 0.20))
+	var tree_sets := [[pine, 34], [round_a, 20], [round_b, 8]]
+	var trunk_shapes := StaticBody3D.new()
+	parent.add_child(trunk_shapes)
+	for set in tree_sets:
+		var xforms: Array = []
+		var shapes: Array = []
+		var tries := 0
+		while xforms.size() < set[1] and tries < 900:
+			tries += 1
+			var x := rng.randf_range(-38.0, 38.0)
+			var zz := rng.randf_range(-38.0, 38.0)
+			if not _tree_spot_ok(x, zz):
+				continue
+			var sc := rng.randf_range(0.85, 1.55)
+			var y := terrain_height(x, zz, n) - 0.05
+			xforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * rng.randf_range(0.9, 1.2), sc)), Vector3(x, y, zz)))
+			var cs := CollisionShape3D.new()
+			var sh := CylinderShape3D.new()
+			sh.radius = 0.45 * sc
+			sh.height = 4.0
+			cs.shape = sh
+			cs.position = Vector3(x, y + 2.0, zz)
+			trunk_shapes.add_child(cs)
+			shapes.append(cs)
+		var tree_mesh: ArrayMesh = set[0].build()
+		var tree_mat := LP.vmat(0.9, 0.1)
+		var tree_mm := _multimesh(tree_mesh, tree_mat, xforms)
+		parent.add_child(tree_mm)
+		out["tree_sets"].append({"mm": tree_mm, "mesh": tree_mesh, "mat": tree_mat, "xforms": xforms, "shapes": shapes})
+	# --- arbustos, rocas, hierba, flores, hongos luminosos
+	var bush := LP.Builder.new(true)
+	bush.add(LP.sphere(0.6, 7, 4), LP.xf(Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.0)), Color(0.24, 0.55, 0.32))
+	bush.add(LP.sphere(0.45, 7, 4), LP.xf(Vector3(0.5, 0.25, 0.2)), Color(0.32, 0.64, 0.34))
+	var rock := LP.Builder.new(true)
+	rock.add(LP.sphere(0.6, 6, 3), LP.xf(Vector3(0, 0.25, 0), Vector3(0, 20, 0), Vector3(1.3, 0.8, 1.0)), Color(0.55, 0.56, 0.62))
+	rock.add(LP.sphere(0.35, 5, 3), LP.xf(Vector3(0.6, 0.15, 0.2), Vector3(0, 50, 0), Vector3(1.2, 0.7, 1.0)), Color(0.46, 0.48, 0.54))
+	var grass := LP.Builder.new(true)
+	for k in 4:
+		var a := float(k) * 1.57
+		grass.add(LP.cone(0.05, 0.4 + float(k % 2) * 0.15, 4), LP.xf(Vector3(cos(a) * 0.08, 0.2, sin(a) * 0.08), Vector3(sin(a) * 14.0, 0, cos(a) * 14.0)), Color(0.38, 0.72, 0.32).lerp(Color(0.2, 0.55, 0.3), float(k) / 3.0))
+	parent.add_child(_scatter(grass.build(), LP.vmat(0.9), n, rng, 380, 2.0, 40.0, 0.7, 1.4, true))
+	parent.add_child(_scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 44, 9.0, 38.0, 0.8, 1.7, true))
+	parent.add_child(_scatter(rock.build(), LP.vmat(0.9), n, rng, 26, 7.0, 38.0, 0.6, 1.6, true))
+	var flower_cols := [Color(1.0, 0.45, 0.62), Color(1.0, 0.85, 0.35), Color(0.62, 0.52, 1.0), Color(0.5, 0.9, 0.95)]
+	for fc in flower_cols:
+		var fl := LP.Builder.new(true)
+		fl.add(LP.cyl(0.012, 0.014, 0.32, 4), LP.xf(Vector3(0, 0.16, 0)), Color(0.25, 0.58, 0.3))
+		fl.add(LP.sphere(0.075, 6, 3), LP.xf(Vector3(0, 0.34, 0), Vector3.ZERO, Vector3(1, 0.6, 1)), fc)
+		fl.add(LP.sphere(0.035, 5, 3), LP.xf(Vector3(0, 0.37, 0)), Color(1.0, 0.95, 0.6))
+		parent.add_child(_scatter(fl.build(), LP.vmat(0.8), n, rng, 85, 3.5, 36.0, 0.8, 1.5, false))
+	# hongos luminosos
+	var caps := LP.Builder.new(true)
+	var stems := LP.Builder.new(true)
+	var mush_col := [Color(0.35, 0.95, 0.9), Color(0.75, 0.5, 1.0), Color(1.0, 0.6, 0.85)]
+	for c in 16:
+		var cx := rng.randf_range(-30.0, 30.0)
+		var cz := rng.randf_range(-30.0, 30.0)
+		if Vector2(cx, cz).length() < 12.0 or (cz > 0.0 and cz < 36.0 and absf(cx - path_x(cz)) < 4.5):
+			continue
+		var base := Vector3(cx, terrain_height(cx, cz, n), cz)
+		var col: Color = mush_col[c % 3]
+		for k in 3:
+			var o := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+			var s := rng.randf_range(0.7, 1.5)
+			stems.add(LP.cyl(0.05 * s, 0.07 * s, 0.3 * s, 6), LP.xf(base + o + Vector3(0, 0.15 * s, 0)), Color(0.92, 0.88, 0.8))
+			caps.add(LP.sphere(0.2 * s, 9, 4), LP.xf(base + o + Vector3(0, 0.32 * s, 0), Vector3.ZERO, Vector3(1, 0.55, 1)), col)
+	parent.add_child(LP.mesh_instance(stems.build(), LP.vmat(0.9)))
+	parent.add_child(LP.mesh_instance(caps.build(), _vcolor_emissive()))
+	# --- montañas lejanas
+	var mt := LP.Builder.new(true)
+	for k in 18:
+		var a := float(k) / 18.0 * TAU
+		var r := rng.randf_range(100.0, 125.0)
+		var h := rng.randf_range(28.0, 55.0)
+		mt.add(LP.cone(rng.randf_range(18.0, 30.0), h, 6), LP.xf(Vector3(cos(a) * r, h * 0.5 - 4.0, sin(a) * r), Vector3(0, rng.randf() * 60.0, 0)), Color(0.42, 0.40, 0.66).lerp(Color(0.62, 0.50, 0.72), rng.randf()))
+	parent.add_child(LP.mesh_instance(mt.build(), LP.vmat(1.0)))
+	# --- paredes invisibles del borde del mapa
+	for e in [[Vector3(0, 5, -39), Vector3(80, 12, 1)], [Vector3(0, 5, 39), Vector3(80, 12, 1)], [Vector3(-39, 5, 0), Vector3(1, 12, 80)], [Vector3(39, 5, 0), Vector3(1, 12, 80)]]:
+		LP.box_collider(parent, e[0], e[1])
+	parent.add_child(LP.mesh_instance(b.build(), LP.vmat(0.9, 0.1)))
+	parent.add_child(LP.mesh_instance(em.build(), _vcolor_emissive()))
+	return out
+
+
+static func _tree_spot_ok(x: float, z: float) -> bool:
+	if Vector2(x, z).length() < 11.5:
+		return false
+	if z > -2.0 and z < 38.0 and absf(x - path_x(z)) < 5.0:
+		return false
+	if Vector2(x, z).distance_to(Vector2(POI["campfire"].x, POI["campfire"].z)) < 4.0:
+		return false
+	return true
+
+
+static func _glow_leaf_material() -> StandardMaterial3D:
+	var m := LP.vmat(0.8, 0.0)
+	m.emission_enabled = true
+	m.emission = Color(0.2, 0.7, 0.7)
+	m.emission_energy_multiplier = 0.35
+	return m
+
+
+static func _multimesh(mesh: Mesh, mat: Material, xforms: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	inst.material_override = mat
+	return inst
+
+
+static func _scatter(mesh: Mesh, mat: Material, n: FastNoiseLite, rng: RandomNumberGenerator, count: int, rmin: float, rmax: float, smin: float, smax: float, avoid_path: bool) -> MultiMeshInstance3D:
+	var xforms: Array = []
+	var tries := 0
+	while xforms.size() < count and tries < count * 8:
+		tries += 1
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(rmin, rmax)
+		var x := cos(a) * r
+		var z := sin(a) * r
+		if z > -1.0 and z < 36.0 and absf(x - path_x(z)) < 1.4 and avoid_path:
+			continue
+		if absf(x) < 3.6 and absf(z) < 3.4:
+			continue
+		var sc := rng.randf_range(smin, smax)
+		xforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc, sc)), Vector3(x, terrain_height(x, z, n) - 0.02, z)))
+	return _multimesh(mesh, mat, xforms)
+
+
+# ---------------------------------------------------------------- árboles estilizados
+static func _make_pine() -> LP.Builder:
+	var b := LP.Builder.new(true)
+	var bark := Color(0.34, 0.21, 0.15)
+	b.add(LP.cyl(0.14, 0.34, 4.2, 7), LP.xf(Vector3(0, 2.1, 0)), bark)
+	b.add(LP.cone(0.62, 0.7, 7), LP.xf(Vector3(0, 0.3, 0)), bark.darkened(0.1))
+	# [base y, radio, alto]
+	var tiers := [[2.0, 2.2, 2.3], [3.4, 1.85, 2.2], [4.7, 1.5, 2.1], [5.9, 1.2, 2.0], [7.0, 0.88, 1.8], [8.0, 0.55, 1.6]]
+	for i in tiers.size():
+		var t: Array = tiers[i]
+		var k := float(i) / float(tiers.size() - 1)
+		var col := Color(0.09, 0.33, 0.31).lerp(Color(0.34, 0.70, 0.45), k)
+		var off := Vector3(sin(float(i) * 2.1) * 0.07, 0, cos(float(i) * 2.1) * 0.07)
+		b.add(LP.cone(t[1], t[2], 8), LP.xf(Vector3(0, t[0] + t[2] * 0.5, 0) + off, Vector3(0, float(i) * 23.0, 0)), col)
+		# faldón inferior más claro para dar volumen por niveles
+		b.add(LP.cone(t[1] * 1.0, t[2] * 0.35, 8), LP.xf(Vector3(0, t[0] + t[2] * 0.12, 0) + off, Vector3(0, float(i) * 23.0 + 11.0, 0), Vector3(1.0, 1.0, 1.0)), col.lightened(0.1))
+	b.add(LP.cone(0.2, 1.1, 6), LP.xf(Vector3(0, 9.3, 0)), Color(0.55, 0.85, 0.55))
+	return b
+
+
+static func _make_round(greens: Array, bark: Color) -> LP.Builder:
+	var b := LP.Builder.new(true)
+	# tronco robusto con raíces y ramas
+	b.add(LP.cyl(0.32, 0.6, 3.6, 7), LP.xf(Vector3(0, 1.8, 0)), bark)
+	for r in 4:
+		var a := float(r) * 1.57 + 0.4
+		b.add(LP.cyl(0.07, 0.2, 1.1, 5), LP.xf(Vector3(cos(a) * 0.5, 0.25, sin(a) * 0.5), Vector3(sin(a) * -52.0, 0, cos(a) * 52.0)), bark.darkened(0.08))
+	b.add(LP.cyl(0.1, 0.2, 2.0, 5), LP.xf(Vector3(0.7, 4.0, 0.1), Vector3(0, 0, -38)), bark.lightened(0.05))
+	b.add(LP.cyl(0.1, 0.2, 1.8, 5), LP.xf(Vector3(-0.65, 3.9, -0.2), Vector3(0, 0, 40)), bark.lightened(0.05))
+	# copa por niveles: [x, y, z, radio, tono]
+	var blobs := [
+		[0.0, 4.4, 0.0, 2.1, 0], [1.6, 4.2, 0.6, 1.6, 0], [-1.5, 4.3, -0.7, 1.6, 0], [0.3, 4.0, -1.6, 1.5, 0], [-0.4, 4.1, 1.6, 1.5, 0],
+		[0.8, 5.6, 0.3, 1.9, 1], [-1.0, 5.5, -0.5, 1.7, 1], [0.1, 5.4, 1.2, 1.4, 1],
+		[0.0, 6.8, 0.0, 1.6, 2], [-0.8, 6.5, 0.5, 1.1, 2], [0.7, 6.6, -0.5, 1.0, 2],
+		[0.2, 7.7, 0.0, 0.95, 3],
+	]
+	for bl in blobs:
+		var c: Color = greens[bl[4]]
+		b.add(LP.sphere(bl[3], 8, 5), LP.xf(Vector3(bl[0], bl[1], bl[2]), Vector3(0, bl[0] * 40.0, 0), Vector3(1.0, 0.82, 1.0)), c.lightened(float(int(bl[0] * 7.0 + bl[2] * 5.0) % 3) * 0.03))
+	return b
