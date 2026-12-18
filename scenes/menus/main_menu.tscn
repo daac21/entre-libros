@@ -1,8 +1,8 @@
-[gd_scene format=3 uid="uid://b0hv80smblt7c"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" uid="uid://c77fwfh7dqq0y" path="res://scripts/core/main_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/core/main_menu.gd" id="1_menu"]
 
-[node name="MainMenu" type="Control" unique_id=1681698212]
+[node name="MainMenu" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="." unique_id=1270204551]
+[node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,7 +20,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.11, 0.08, 0.18, 1)
 
-[node name="Center" type="CenterContainer" parent="." unique_id=247914977]
+[node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -28,39 +28,45 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Box" type="VBoxContainer" parent="Center" unique_id=106705062]
+[node name="Box" type="VBoxContainer" parent="Center"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="Center/Box" unique_id=1208379141]
+[node name="Title" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 64
-text = "ENTRE LIBROS"
+text = "ENTRE PÁGINAS"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Center/Box" unique_id=452343594]
+[node name="Subtitle" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "El Bosque de las Páginas Perdidas"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="Center/Box" unique_id=90462399]
+[node name="Spacer" type="Control" parent="Center/Box"]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 
-[node name="BtnNew" type="Button" parent="Center/Box" unique_id=427317457]
+[node name="BtnNew" type="Button" parent="Center/Box"]
 custom_minimum_size = Vector2(360, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "Nueva aventura"
 
-[node name="BtnContinue" type="Button" parent="Center/Box" unique_id=430316159]
+[node name="BtnContinue" type="Button" parent="Center/Box"]
 custom_minimum_size = Vector2(360, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "Continuar"
 
-[node name="BtnQuit" type="Button" parent="Center/Box" unique_id=463397569]
+[node name="BtnTest3D" type="Button" parent="Center/Box"]
+custom_minimum_size = Vector2(360, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Probar mundo 3D (directo)"
+
+[node name="BtnQuit" type="Button" parent="Center/Box"]
 custom_minimum_size = Vector2(360, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30

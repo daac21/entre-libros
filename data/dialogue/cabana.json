@@ -1,0 +1,44 @@
+{
+	"intro": [
+		"Juli: ¿Dónde estamos...? Es como estar dentro de una ilustración.",
+		"Juli: Una cabaña... y Candy está conmigo. ¡Vamos a explorar!"
+	],
+	"sign": [
+		"Juli: «Cabaña del Libro». Alguien dejó una flecha hacia la puerta.",
+		"Juli: Parece que nos estaban esperando."
+	],
+	"campfire": [
+		"Juli: Las brasas todavía están tibias. Alguien estuvo aquí hace poco."
+	],
+	"doghouse": [
+		"Juli: ¡Una casita para perros! Tiene un cojín morado... del color del pañuelo de Candy.",
+		"Candy: ¡Guau!"
+	],
+	"garden": [
+		"Juli: Calabazas enormes y verduras. Alguien cuida este huerto con mucho cariño."
+	],
+	"tree": [
+		"Juli: Las hojas de este árbol son páginas... ¡y brillan!",
+		"Juli: Cada una parece guardar una historia."
+	],
+	"book": [
+		"Juli: Un libro abierto sobre la mesa. Sus páginas brillan suavemente.",
+		"Juli: Las letras se mueven... como si quisieran contarme algo."
+	],
+	"shelf": [
+		"Juli: Libros de todos los colores, frascos y una pluma.",
+		"Juli: Podría pasarme días enteros aquí."
+	],
+	"bed": [
+		"Juli: Una cama pequeña con una colcha de retazos. Se ve muy cómoda."
+	],
+	"fireplace": [
+		"Juli: La chimenea está encendida. Se siente un calorcito muy agradable."
+	],
+	"chest": [
+		"Juli: Un cofre con candado dorado. No abre... todavía."
+	],
+	"potions": [
+		"Juli: Frascos de colores que brillan. Mejor no los toco sin saber qué son."
+	]
+}

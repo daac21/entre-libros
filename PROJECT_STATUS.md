@@ -1,6 +1,6 @@
-# PROJECT_STATUS — ENTRE LIBROS
+# PROJECT_STATUS — ENTRE PÁGINAS
 
-Última actualización: 2026-12-16 (Etapa 7)
+Última actualización: 2026-12-16 (2026-12-17, Parte 1 del 3D)
 
 ## Proyecto
 - Videojuego 2D de aventura fantástica para Android (horizontal 1280x720)
@@ -21,8 +21,8 @@
 - [x] 4. Primer bosque
 - [x] 5. Misiones
 - [x] 6. Acertijo
-- [~] 7. Rescate — jugable; falta probar en PC y teléfono
-- [ ] 8. Progreso
+- [x] 7. Rescate
+- [~] 8. Progreso — listo; falta probar en PC y teléfono
 - [ ] 9. Android
 
 ## Etapa 3: qué existe
@@ -97,6 +97,34 @@
 - Nuevos: scenes/worlds/candy_chamber.tscn, scripts/worlds/(chamber_level, chamber_decor).gd, scripts/systems/cage.gd, scripts/ui/chapter_end.gd, data/dialogue/camara.json
 - Reemplazados: scripts/systems/prop_visual.gd, scripts/worlds/(sanctuary_level, library_level).gd, autoload/world_manager.gd, data/dialogue/(santuario, biblioteca).json, data/missions/missions.json
 
-## Faltan 2 etapas
-- 8. Progreso: guardado final, desbloqueo del libro siguiente, pulido de inventario/diario
+## Etapa 8: qué existe
+- Guardado seguro: archivo temporal + copia de respaldo; si el principal se daña, se usa el respaldo
+- Autoguardado al completar misiones, recoger objetos, activar banderas clave y al pausar/cerrar la app (solo con una partida en curso)
+- Menú: "Continuar" muestra dónde vas; "Nueva aventura" pide confirmación si ya hay partida
+- El Libro (en la biblioteca, tras el capítulo 1): lista de capítulos (completado / desbloqueado / bloqueado) desde `data/worlds/chapters.json`
+- Capítulo 2 queda desbloqueado como "próximamente"
+- Diario: misiones completadas e iconos de objetos en la mochila
+
+## Archivos de la Etapa 8
+- Nuevos: scripts/ui/book_menu.gd, data/worlds/chapters.json
+- Reemplazados: autoload/(save_system, world_manager).gd, scripts/core/main_menu.gd, scripts/ui/(journal_panel, chapter_end).gd, scripts/systems/pickup_visual.gd, scripts/worlds/(library_level, chamber_level).gd, data/dialogue/biblioteca.json
+
+## Falta 1 etapa
 - 9. Android: optimización, APK final y pruebas en teléfono real
+
+
+## Mundo 3D — Parte 1 (nuevo)
+- [x] Cabaña de troncos con puerta que se abre, 5 ventanas, porche, chimenea con humo, interior amueblado (mesa con objetos, estantería, cama, cofre, hogar, pociones, plantas, rugs, faroles)
+- [x] Entorno: terreno low poly, camino de piedras, cerca, huerto con calabazas, fogata, casita de Candy, árbol gigante de páginas, bosque, flores, hongos, montañas, luciérnagas, páginas flotantes
+- [x] Juli 3D (cabello vino→magenta, playera negra, jeans, tenis, mochila, muñequeras) con caminar, correr, saltar, aterrizar, parpadeo
+- [x] Candy 3D (café/crema, orejas oscuras, pañuelo morado) que acompaña a Juli, corre y salta
+- [x] Cámara 3.ª persona, joystick táctil, teclado/mouse, 11 objetos para examinar
+- [x] Menú: "Probar mundo 3D (directo)" (no toca la partida) y botón "Biblioteca 2D" dentro del 3D
+- [ ] Parte 2: escena de Ángela + transición 2D→3D (en desarrollo, aún sin entregar)
+- [ ] Parte 3: pulido, rendimiento en teléfono real, ajustes según tu opinión
+- Pruebas: Godot 4.4.1 headless + capturas. Sin probar en 4.8, renderer Mobile ni teléfono.
+
+## Archivos nuevos de esta parte
+scripts/world3d/ (lowpoly, juli_3d, candy_3d, cabin_builder, cabin_level, camera_rig, companion_3d, interactable_3d, player_3d, touch_controls_3d).gd · scenes/worlds3d/cabin_3d.tscn · data/dialogue/cabana.json
+## Archivos reemplazados
+autoload/(world_manager, input_setup).gd · scripts/core/main_menu.gd · scenes/menus/main_menu.tscn · README.md · PROJECT_STATUS.md · docs/ETAPA_1_DISENO.md

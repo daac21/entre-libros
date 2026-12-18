@@ -1,0 +1,408 @@
+extends Node3D
+## Mundo 3D: La Cabaña del Libro (primera zona 3D de ENTRE PÁGINAS).
+## Se llega desde la biblioteca 2D (tras la escena con Ángela) o con "Probar mundo 3D (directo)".
+
+const LP := preload("res://scripts/world3d/lowpoly.gd")
+const CabinBuilder := preload("res://scripts/world3d/cabin_builder.gd")
+const Player3D := preload("res://scripts/world3d/player_3d.gd")
+const Companion3D := preload("res://scripts/world3d/companion_3d.gd")
+const CameraRig := preload("res://scripts/world3d/camera_rig.gd")
+const TouchControls3D := preload("res://scripts/world3d/touch_controls_3d.gd")
+const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
+const DialogueBoxScript := preload("res://scripts/ui/dialogue_box.gd")
+const MENU_SCENE := "res://scenes/menus/main_menu.tscn"
+
+var player: CharacterBody3D
+var candy: CharacterBody3D
+var rig: Node3D
+var touch: CanvasLayer
+var dialogue: CanvasLayer
+var fade: ColorRect
+var title_label: Label
+var hint_label: Label
+var story_mode := false
+var _door: Node3D
+var _door_shape: CollisionShape3D
+var _door_open := false
+var _door_poi: Node
+var _flicker: Array = []
+var _pages: MultiMeshInstance3D
+var _page_seed: Array = []
+var _t := 0.0
+var _busy := false
+
+
+func _ready() -> void:
+	story_mode = (not WorldManager.direct_test) and GameState.current_world == "cabana_3d"
+	WorldManager.direct_test = false
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = 5
+	noise.frequency = 0.035
+	_build_environment()
+	CabinBuilder.build_terrain(self, noise)
+	var cabin := CabinBuilder.build_cabin(self)
+	_door = cabin["door"]
+	_door_shape = cabin["door_shape"]
+	CabinBuilder.build_interior(self)
+	var ext := CabinBuilder.build_exterior(self, noise)
+	_build_lights(ext["lights"])
+	_build_particles()
+	_build_characters()
+	_build_interactables()
+	_build_ui()
+	_intro()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	for f in _flicker:
+		f.light_energy = f.get_meta("base") * (0.85 + sin(_t * 11.0) * 0.08 + sin(_t * 23.0 + f.get_meta("ph")) * 0.07)
+	if _pages:
+		var mm := _pages.multimesh
+		for i in mm.instance_count:
+			var d: Vector4 = _page_seed[i]
+			var p := Vector3(d.x + sin(_t * 0.4 + d.w) * 0.8, d.y + sin(_t * 0.7 + d.w * 2.0) * 0.4, d.z + cos(_t * 0.35 + d.w) * 0.8)
+			var b := Basis(Vector3.UP, _t * 0.6 + d.w) * Basis(Vector3.RIGHT, sin(_t * 0.9 + d.w) * 0.5)
+			mm.set_instance_transform(i, Transform3D(b, p))
+
+
+# ---------------------------------------------------------------- ambiente
+func _build_environment() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.15, 0.17, 0.46)
+	sky_mat.sky_horizon_color = Color(0.98, 0.66, 0.58)
+	sky_mat.sky_curve = 0.2
+	sky_mat.ground_horizon_color = Color(0.98, 0.66, 0.58)
+	sky_mat.ground_bottom_color = Color(0.28, 0.24, 0.44)
+	sky_mat.sun_angle_max = 28.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.88
+	env.glow_enabled = true
+	env.glow_intensity = 0.8
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.78, 0.60, 0.70)
+	env.fog_density = 0.0062
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.04
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-26.0, -38.0, 0.0)
+	sun.light_color = Color(1.0, 0.82, 0.62)
+	sun.light_energy = 0.95
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 55.0
+	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-35.0, 140.0, 0.0)
+	fill.light_color = Color(0.55, 0.6, 1.0)
+	fill.light_energy = 0.25
+	add_child(fill)
+
+
+func _build_lights(list: Array) -> void:
+	var all := list.duplicate()
+	all.append({"pos": Vector3(0, 2.1, 0.4), "range": 6.5, "energy": 0.9, "color": Color(1.0, 0.8, 0.5)})
+	all.append({"pos": Vector3(2.45, 0.7, -0.5), "range": 4.0, "energy": 1.1, "color": Color(1.0, 0.55, 0.25), "flicker": true})
+	all.append({"pos": Vector3(0, 2.5, 4.3), "range": 6.0, "energy": 0.6, "color": Color(1.0, 0.85, 0.55)})
+	for d in all:
+		var l := OmniLight3D.new()
+		l.position = d["pos"]
+		l.omni_range = d["range"]
+		l.light_energy = d["energy"]
+		l.light_color = d["color"]
+		l.omni_attenuation = 1.3
+		l.shadow_enabled = false
+		l.set_meta("base", d["energy"])
+		l.set_meta("ph", randf() * 6.0)
+		add_child(l)
+		if d.get("flicker", false):
+			_flicker.append(l)
+
+
+func _build_particles() -> void:
+	# luciérnagas
+	var ff := CPUParticles3D.new()
+	ff.position = Vector3(0, 2.0, 12.0)
+	ff.amount = 70
+	ff.lifetime = 7.0
+	ff.preprocess = 7.0
+	ff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	ff.emission_box_extents = Vector3(24, 2.0, 28)
+	ff.direction = Vector3(0, 1, 0)
+	ff.spread = 180.0
+	ff.gravity = Vector3.ZERO
+	ff.initial_velocity_min = 0.2
+	ff.initial_velocity_max = 0.7
+	ff.mesh = LP.sphere(0.035, 5, 3)
+	ff.material_override = LP.emissive(Color(1.0, 0.95, 0.5), 2.0, true)
+	add_child(ff)
+	# humo de la chimenea
+	var smoke := CPUParticles3D.new()
+	smoke.position = Vector3(4.06, 5.4, -0.5)
+	smoke.amount = 16
+	smoke.lifetime = 4.5
+	smoke.direction = Vector3(0.3, 1, 0)
+	smoke.spread = 10.0
+	smoke.gravity = Vector3.ZERO
+	smoke.initial_velocity_min = 0.7
+	smoke.initial_velocity_max = 1.1
+	smoke.scale_amount_min = 0.7
+	smoke.scale_amount_max = 1.4
+	smoke.mesh = LP.sphere(0.22, 6, 3)
+	var sm := StandardMaterial3D.new()
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.vertex_color_use_as_albedo = true
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke.material_override = sm
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.85, 0.8, 0.95, 0.55), Color(0.8, 0.75, 0.9, 0.0)])
+	smoke.color_ramp = grad
+	add_child(smoke)
+	# chispas de la fogata
+	var sp := CPUParticles3D.new()
+	sp.position = CabinBuilder.POI["campfire"] + Vector3(0, 0.7, 0)
+	sp.amount = 18
+	sp.lifetime = 2.0
+	sp.direction = Vector3(0, 1, 0)
+	sp.spread = 25.0
+	sp.gravity = Vector3(0, 0.3, 0)
+	sp.initial_velocity_min = 0.8
+	sp.initial_velocity_max = 1.8
+	sp.mesh = LP.sphere(0.025, 4, 2)
+	sp.material_override = LP.emissive(Color(1.0, 0.65, 0.25), 2.5, true)
+	add_child(sp)
+	# páginas flotando
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.3, 0.4)
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.98, 0.94, 0.82)
+	pm.emission_enabled = true
+	pm.emission = Color(0.9, 0.85, 0.7)
+	pm.emission_energy_multiplier = 0.35
+	pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = qm
+	mm.instance_count = 26
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for i in mm.instance_count:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(4.0, 20.0)
+		_page_seed.append(Vector4(cos(a) * r, rng.randf_range(1.4, 6.0), sin(a) * r + 4.0, rng.randf() * 6.0))
+	_pages = MultiMeshInstance3D.new()
+	_pages.multimesh = mm
+	_pages.material_override = pm
+	add_child(_pages)
+
+
+# ---------------------------------------------------------------- personajes
+func _build_characters() -> void:
+	player = Player3D.new()
+	player.position = Vector3(0, 0.1, 15.0)
+	add_child(player)
+	rig = CameraRig.new()
+	add_child(rig)
+	rig.target = player
+	rig.yaw = 0.0
+	rig.global_position = player.global_position + Vector3(0, 1.25, 0)
+	player.cam_rig = rig
+	candy = Companion3D.new()
+	candy.position = Vector3(1.2, 0.1, 16.6)
+	add_child(candy)
+	candy.leader = player
+
+
+# ---------------------------------------------------------------- objetos
+func _poi(key: String, pos: Vector3, prompt: String, height: float = 1.6, radius: float = 2.5) -> Node3D:
+	var n := Interactable3D.new()
+	n.prompt_text = prompt
+	n.radius = radius
+	n.prompt_height = height
+	n.position = pos
+	n.interacted.connect(func(_by): _examine(key))
+	add_child(n)
+	return n
+
+
+func _build_interactables() -> void:
+	var P := CabinBuilder.POI
+	_poi("sign", P["sign"], "Leer letrero", 2.1)
+	_poi("campfire", P["campfire"], "Calentarse", 1.6, 3.2)
+	_poi("doghouse", P["doghouse"], "Casita de Candy", 1.7, 2.8)
+	_poi("garden", P["garden"], "Ver huerto", 1.4, 2.8)
+	_poi("tree", P["tree"], "Árbol de páginas", 3.2, 4.0)
+	_poi("book", Vector3(-0.95, 0.9, 0.2), "Leer libro", 0.7, 2.0)
+	_poi("shelf", Vector3(-2.3, 1.3, -2.1), "Revisar estantería", 1.2, 2.4)
+	_poi("bed", Vector3(1.9, 0.6, -1.6), "Ver cama", 1.0, 2.4)
+	_poi("fireplace", Vector3(2.3, 0.8, -0.5), "Chimenea", 1.1, 2.2)
+	_poi("chest", Vector3(-2.7, 0.5, 2.0), "Abrir cofre", 0.9, 2.0)
+	_poi("potions", Vector3(-3.0, 1.5, 0.9), "Ver frascos", 0.8, 2.0)
+	var d := Interactable3D.new()
+	d.prompt_text = "Abrir puerta"
+	d.radius = 2.6
+	d.prompt_height = 2.5
+	d.position = Vector3(0, 0, 3.6)
+	d.interacted.connect(func(_by): _toggle_door())
+	add_child(d)
+	_door_poi = d
+
+
+func _toggle_door() -> void:
+	if _busy:
+		return
+	_door_open = not _door_open
+	_door_poi.set_prompt("Cerrar puerta" if _door_open else "Abrir puerta")
+	var tw := create_tween()
+	tw.tween_property(_door, "rotation_degrees:y", 105.0 if _door_open else 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_door_shape.set_deferred("disabled", _door_open)
+
+
+func _examine(key: String) -> void:
+	await _say(key)
+
+
+func _say(key: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	player.control_enabled = false
+	touch.hide_controls()
+	await dialogue.say(DialogueManager.get_lines("cabana", key))
+	touch.show_controls()
+	player.control_enabled = true
+	_busy = false
+
+
+# ---------------------------------------------------------------- interfaz
+func _build_ui() -> void:
+	touch = TouchControls3D.new()
+	add_child(touch)
+	touch.look.connect(rig.look)
+	player.touch = touch
+	dialogue = DialogueBoxScript.new()
+	add_child(dialogue)
+	var hud := CanvasLayer.new()
+	hud.layer = 5
+	add_child(hud)
+	var name_lbl := Label.new()
+	name_lbl.text = "La Cabaña del Libro  ·  Mundo 3D"
+	name_lbl.position = Vector2(24, 16)
+	name_lbl.add_theme_font_size_override("font_size", 24)
+	name_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	name_lbl.add_theme_constant_override("outline_size", 8)
+	hud.add_child(name_lbl)
+	hint_label = Label.new()
+	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_label.offset_left = -520
+	hint_label.offset_right = 520
+	hint_label.offset_top = -64
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN\nPC: WASD · Shift correr · Espacio saltar · E interactuar · arrastra con el mouse"
+	hint_label.add_theme_font_size_override("font_size", 20)
+	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	hint_label.add_theme_constant_override("outline_size", 8)
+	hud.add_child(hint_label)
+	hud.add_child(_hud_button("Menú", -150, -20, _on_menu))
+	hud.add_child(_hud_button("Biblioteca 2D", -380, -170, _on_library))
+	var tl := CanvasLayer.new()
+	tl.layer = 8
+	add_child(tl)
+	title_label = Label.new()
+	title_label.set_anchors_preset(Control.PRESET_CENTER)
+	title_label.offset_left = -500
+	title_label.offset_right = 500
+	title_label.offset_top = -80
+	title_label.offset_bottom = 80
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_label.text = "La Cabaña del Libro\nUn mundo nuevo entre páginas"
+	title_label.add_theme_font_size_override("font_size", 52)
+	title_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+	title_label.add_theme_color_override("font_outline_color", Color(0.15, 0.05, 0.2))
+	title_label.add_theme_constant_override("outline_size", 14)
+	title_label.modulate.a = 0.0
+	tl.add_child(title_label)
+	var fl := CanvasLayer.new()
+	fl.layer = 30
+	add_child(fl)
+	fade = ColorRect.new()
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.color = Color(1, 1, 1, 1)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_child(fade)
+
+
+func _hud_button(text: String, left: float, right: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 24)
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_left = left
+	b.offset_right = right
+	b.offset_top = 16
+	b.offset_bottom = 72
+	b.pressed.connect(cb)
+	return b
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("menu"):
+		_on_menu()
+
+
+# ---------------------------------------------------------------- entrada
+func _intro() -> void:
+	player.control_enabled = false
+	touch.hide_controls()
+	rig.distance = 10.0
+	rig.pitch = -0.55
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(fade, "color:a", 0.0, 1.6)
+	tw.tween_property(rig, "distance", 4.3, 3.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rig, "pitch", -0.28, 3.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var tt := create_tween()
+	tt.tween_property(title_label, "modulate:a", 1.0, 1.0)
+	tt.tween_interval(1.8)
+	tt.tween_property(title_label, "modulate:a", 0.0, 1.0)
+	await get_tree().create_timer(3.4).timeout
+	var seen := story_mode and GameState.get_flag("cabin_intro_seen")
+	if not seen:
+		if story_mode:
+			GameState.set_flag("cabin_intro_seen")
+		touch.show_controls()
+		await _say("intro")
+	touch.show_controls()
+	player.control_enabled = true
+	await get_tree().create_timer(9.0).timeout
+	var th := create_tween()
+	th.tween_property(hint_label, "modulate:a", 0.0, 1.5)
+
+
+func _on_menu() -> void:
+	if story_mode:
+		SaveSystem.save_game()
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _on_library() -> void:
+	if story_mode:
+		GameState.current_world = "biblioteca"
+		SaveSystem.save_game()
+	get_tree().change_scene_to_file(WorldManager.scene_for("biblioteca"))

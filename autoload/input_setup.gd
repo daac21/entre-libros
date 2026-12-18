@@ -8,8 +8,11 @@ const ACTIONS := {
 	"move_up": [KEY_W, KEY_UP],
 	"move_down": [KEY_S, KEY_DOWN],
 	"jump": [KEY_SPACE],
-	"interact": [KEY_E],
+	"interact": [KEY_E, KEY_F],
 	"menu": [KEY_ESCAPE],
+	"cam_left": [KEY_Q],
+	"cam_right": [KEY_R],
+	"run": [KEY_SHIFT],
 }
 
 

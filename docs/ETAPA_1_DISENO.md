@@ -1,4 +1,6 @@
-# ENTRE LIBROS — Etapa 1: Diseño (para aprobación)
+# ENTRE PÁGINAS — Etapa 1: Diseño (aprobado)
+
+> Nombre usado originalmente por error: ENTRE LIBROS. Ver PROJECT_MASTER_HISTORY.md.
 
 Estado: PROPUESTA. No hay código hasta que se apruebe.
 
