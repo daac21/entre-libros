@@ -64,7 +64,7 @@ Todas validadas con scripts y capturas en Godot 4.4.1 (headless / Xvfb). **No** 
 ## 6. Entregas del 3D
 - **Parte 1 (2026-12-17)** — mundo 3D de la cabaña jugable desde el menú ("Probar mundo 3D (directo)"): Juli y Candy 3D, cabaña con interior, entorno, controles táctiles/PC. 2D intacto.
 - **Parte 2 (2026-12-17)** — escena cinematográfica de Ángela en la biblioteca 2D (diálogos aprobados, Juli se sienta, Candy se acomoda, el libro brilla, «Todo comienza aquí»), acercamiento de cámara, transición en espiral (shader `portal_swirl`) y entrada automática a la cabaña 3D; la cabaña aparece como "Capítulo 2" en El Libro con botón "Entrar". Probado con script (biblioteca → cabaña 3D) y capturas.
-- **Parte 3 (pendiente)** — pulido: expresiones, animaciones extra, afinar rendimiento en teléfono, ajustes según tu opinión.
+- **Parte 3 (2026-12-17)** — pulido: calidad automática para Android (escala 3D, sombras, partículas según FPS), Candy se sienta y entra a la cabaña sin atorarse, Juli mira lo que examina. Falta validar el rendimiento en un teléfono real.
 
 ## 7. Decisiones pendientes
 - Confirmar si el aspecto de Juli/Candy 3D procedural es suficiente o se prefiere modelar a mano en Blender (herramienta gratuita, pero es un flujo nuevo).
@@ -74,7 +74,7 @@ Todas validadas con scripts y capturas en Godot 4.4.1 (headless / Xvfb). **No** 
 - Música y sonido de la escena cinematográfica: aún no hay audio en el proyecto.
 
 ## 8. Registro de cambios
-- 2026-12-17: el 3D pasa a ser definitivo (4.3); Parte 2 entregada (Ángela + transición); nombre corregido a ENTRE PÁGINAS; se crea este archivo; instrucción 3D v1 descartada; instrucción 3D v2 adoptada; Parte 1 del 3D entregada.
+- 2026-12-17: el 3D pasa a ser definitivo (4.3); Parte 2 entregada (Ángela + transición); Parte 3 entregada (calidad automática, Candy sentada); nombre corregido a ENTRE PÁGINAS; se crea este archivo; instrucción 3D v1 descartada; instrucción 3D v2 adoptada; Parte 1 del 3D entregada.
 
 ---
 ## Apéndice A — Documento maestro original (sin modificar, título original "ENTRE LIBROS")

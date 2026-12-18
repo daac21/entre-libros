@@ -85,4 +85,7 @@ func _update_interaction() -> void:
 		if best:
 			best.set_highlight(true)
 	if best and Input.is_action_just_pressed("interact"):
+		var to: Vector3 = best.global_position - global_position
+		if Vector2(to.x, to.z).length() > 0.3:
+			model.rotation.y = atan2(-to.x, -to.z)   # Juli se voltea hacia lo que examina
 		best.interact(self)

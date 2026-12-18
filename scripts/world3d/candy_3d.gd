@@ -21,6 +21,8 @@ var _t := 0.0
 var _walk := 0.0
 var _blink := 0.0
 var _next_blink := 3.0
+var _idle := 0.0
+var _sit := 0.0
 
 
 func _ready() -> void:
@@ -106,10 +108,18 @@ func animate(delta: float, speed: float, on_floor: bool, vy: float, running: boo
 		_legs[3].rotation.x = lerpf(_legs[3].rotation.x, swing, k)
 		_legs[1].rotation.x = lerpf(_legs[1].rotation.x, -swing, k)
 		_legs[2].rotation.x = lerpf(_legs[2].rotation.x, -swing, k)
-	_body.position.y = (absf(sin(_walk)) * 0.045) if moving else (sin(_t * 2.4) * 0.006)
-	_body.rotation.x = lerp_angle(_body.rotation.x, -0.08 if running else 0.0, k)
+	# se sienta si lleva un rato quieta
+	_idle = _idle + delta if (speed < 0.15 and on_floor) else 0.0
+	_sit = lerpf(_sit, 1.0 if _idle > 2.2 else 0.0, 1.0 - exp(-5.0 * delta))
+	if _sit > 0.02:
+		_legs[0].rotation.x = lerpf(_legs[0].rotation.x, -0.5 * _sit, k)
+		_legs[1].rotation.x = lerpf(_legs[1].rotation.x, -0.5 * _sit, k)
+		_legs[2].rotation.x = lerpf(_legs[2].rotation.x, -1.25 * _sit, k)
+		_legs[3].rotation.x = lerpf(_legs[3].rotation.x, -1.25 * _sit, k)
+	_body.position.y = (absf(sin(_walk)) * 0.045) if moving else (sin(_t * 2.4) * 0.006 - 0.06 * _sit)
+	_body.rotation.x = lerp_angle(_body.rotation.x, (-0.08 if running else 0.0) + 0.5 * _sit, k)
 	# cola y orejas
-	_tail.rotation.z = sin(_t * (16.0 if moving else 7.0)) * 0.55
+	_tail.rotation.z = sin(_t * (16.0 if moving else (9.0 if _sit > 0.5 else 7.0))) * 0.55
 	_tail.rotation.x = -0.2 if moving else 0.1
 	for i in 2:
 		_ears[i].rotation.x = lerpf(_ears[i].rotation.x, (0.5 + sin(_walk * 2.0) * 0.25) if moving else sin(_t * 1.5) * 0.04, k)

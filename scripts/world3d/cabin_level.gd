@@ -51,6 +51,7 @@ func _ready() -> void:
 	_build_characters()
 	_build_interactables()
 	_build_ui()
+	_apply_quality()
 	_intro()
 
 
@@ -65,6 +66,52 @@ func _process(delta: float) -> void:
 			var p := Vector3(d.x + sin(_t * 0.4 + d.w) * 0.8, d.y + sin(_t * 0.7 + d.w * 2.0) * 0.4, d.z + cos(_t * 0.35 + d.w) * 0.8)
 			var b := Basis(Vector3.UP, _t * 0.6 + d.w) * Basis(Vector3.RIGHT, sin(_t * 0.9 + d.w) * 0.5)
 			mm.set_instance_transform(i, Transform3D(b, p))
+
+
+# ---------------------------------------------------------------- calidad (Android)
+var _sun: DirectionalLight3D
+var _quality := 2   # 2 alta · 1 media · 0 baja
+
+
+func _apply_quality() -> void:
+	var vp := get_viewport()
+	if OS.has_feature("mobile"):
+		vp.scaling_3d_scale = 0.85
+		vp.msaa_3d = Viewport.MSAA_2X
+		_quality = 1
+		_set_quality(1)
+	_auto_quality()
+
+
+## Mide los FPS unos segundos y baja la calidad una vez si el dispositivo va lento.
+func _auto_quality() -> void:
+	await get_tree().create_timer(7.0).timeout
+	var fps := Engine.get_frames_per_second()
+	if fps > 0 and fps < 38 and _quality > 0:
+		_set_quality(_quality - 1)
+		await get_tree().create_timer(5.0).timeout
+		if Engine.get_frames_per_second() < 38 and _quality > 0:
+			_set_quality(_quality - 1)
+
+
+func _set_quality(q: int) -> void:
+	_quality = q
+	var vp := get_viewport()
+	match q:
+		2:
+			vp.scaling_3d_scale = 1.0
+		1:
+			vp.scaling_3d_scale = 0.85
+			if _sun:
+				_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+				_sun.directional_shadow_max_distance = 38.0
+		0:
+			vp.scaling_3d_scale = 0.7
+			if _sun:
+				_sun.shadow_enabled = false
+			for n in get_children():
+				if n is CPUParticles3D:
+					n.amount = maxi(int(n.amount * 0.4), 4)
 
 
 # ---------------------------------------------------------------- ambiente
@@ -107,6 +154,7 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 55.0
 	add_child(sun)
+	_sun = sun
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-35.0, 140.0, 0.0)
 	fill.light_color = Color(0.55, 0.6, 1.0)

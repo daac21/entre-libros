@@ -1,6 +1,6 @@
 # PROJECT_STATUS — ENTRE PÁGINAS
 
-Última actualización: 2026-12-16 (2026-12-17, Parte 2 del 3D)
+Última actualización: 2026-12-16 (2026-12-17, Parte 3 del 3D)
 
 ## Proyecto
 - Videojuego 2D de aventura fantástica para Android (horizontal 1280x720)
@@ -137,3 +137,10 @@ autoload/(world_manager, input_setup).gd · scripts/core/main_menu.gd · scenes/
 - Archivos nuevos: assets/shaders/portal_swirl.gdshader · scripts/worlds/(library_couch, placeholder_angela).gd
 - Reemplazados: scripts/worlds/library_level.gd · scripts/ui/book_menu.gd · scripts/characters/(placeholder_juli, placeholder_candy).gd · scripts/world3d/cabin_level.gd · scenes/menus/main_menu.tscn · data/worlds/chapters.json · data/dialogue/biblioteca.json
 - Pendiente: música/sonido, modelo 3D de Ángela, pruebas en teléfono real y en Godot 4.8
+
+## Mundo 3D — Parte 3 (nuevo)
+- Calidad automática para Android: en móvil renderiza al 85 %, MSAA 2x y sombras más ligeras; si tras ~7 s los FPS < 38 baja la calidad (hasta 70 %, sin sombras y menos partículas)
+- Candy se sienta cuando Juli se queda quieta, y entra y sale de la cabaña sin atorarse en la puerta
+- Juli se voltea hacia el objeto que examina
+- Reemplazados: scripts/world3d/(cabin_level, candy_3d, companion_3d, player_3d).gd · PROJECT_MASTER_HISTORY.md · PROJECT_STATUS.md
+- Pendiente: probar en teléfono real y Godot 4.8; música/sonido; modelo 3D de Ángela; más objetos, animaciones y zonas
