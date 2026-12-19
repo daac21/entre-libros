@@ -52,6 +52,7 @@ func buttons() -> Array:
 		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 74.0},
 		{"action": "interact", "label": "ACCIÓN", "center": Vector2(s.x - 285, s.y - 105), "radius": 62.0},
 		{"action": "hit", "label": "GOLPE", "center": Vector2(s.x - 200, s.y - 270), "radius": 62.0},
+		{"action": "place", "label": "PONER", "center": Vector2(s.x - 345, s.y - 245), "radius": 56.0},
 	]
 
 

@@ -10,6 +10,7 @@ var gravity := 17.0
 var _stuck_t := 0.0
 var _last_pos := Vector3.ZERO
 var _running := false
+var stay := false          # true = Candy espera donde está
 
 
 func _ready() -> void:
@@ -27,8 +28,40 @@ func _ready() -> void:
 	add_child(model)
 
 
+func set_stay(v: bool) -> void:
+	stay = v
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+
+func _stay_step(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 24.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 24.0 * delta)
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	move_and_slide()
+	var lp := leader.global_position
+	var tl := lp - global_position
+	tl.y = 0.0
+	if tl.length() > 0.5 and tl.length() < 14.0:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-tl.x, -tl.z), 1.0 - exp(-6.0 * delta))
+	_rescue(lp)
+	model.animate(delta, 0.0, is_on_floor(), velocity.y, false)
+
+
+## Si cae al foso de lava (o al vacío), vuelve junto a Juli.
+func _rescue(lp: Vector3) -> void:
+	var m := maxf(absf(global_position.x), absf(global_position.z))
+	if global_position.y < -6.0 or (m > 28.0 and m < 43.0 and global_position.y < -1.2):
+		global_position = lp + Vector3(0.9, 0.4, 1.2)
+		velocity = Vector3.ZERO
+
+
 func _physics_process(delta: float) -> void:
 	if leader == null:
+		return
+	if stay:
+		_stay_step(delta)
 		return
 	var lp := leader.global_position
 	var to_leader := lp - global_position
@@ -75,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_stuck_t = maxf(0.0, _stuck_t - delta)
 	_last_pos = global_position
+	_rescue(lp)
 	if dist > 16.0 or global_position.y < -6.0:
 		global_position = lp + behind + Vector3(0, 0.3, 0)
 		velocity = Vector3.ZERO

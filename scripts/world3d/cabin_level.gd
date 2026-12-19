@@ -10,7 +10,11 @@ const CameraRig := preload("res://scripts/world3d/camera_rig.gd")
 const TouchControls3D := preload("res://scripts/world3d/touch_controls_3d.gd")
 const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
 const DigTerrain := preload("res://scripts/world3d/dig_terrain.gd")
+const Liquids := preload("res://scripts/world3d/liquids_3d.gd")
+const Save3D := preload("res://scripts/world3d/save_3d.gd")
 const Survival3D := preload("res://scripts/world3d/survival_3d.gd")
+const BlockWorld := preload("res://scripts/world3d/block_world.gd")
+const DayNight := preload("res://scripts/world3d/day_night.gd")
 const DialogueBoxScript := preload("res://scripts/ui/dialogue_box.gd")
 const MENU_SCENE := "res://scenes/menus/main_menu.tscn"
 
@@ -34,6 +38,8 @@ var _t := 0.0
 var _busy := false
 var terrain: Node3D
 var survival: Node
+var blocks: Node3D
+var daynight: Node
 
 
 func _ready() -> void:
@@ -60,7 +66,20 @@ func _ready() -> void:
 	_build_ui()
 	survival = Survival3D.new()
 	add_child(survival)
-	survival.setup(self, terrain, ext["tree_sets"])
+	blocks = BlockWorld.new()
+	blocks.name = "Blocks"
+	add_child(blocks)
+	blocks.setup(terrain, player)
+	blocks.populate_trees(ext["trees"])
+	survival.setup(self, terrain, blocks)
+	var liquids := Liquids.new()
+	liquids.name = "Liquids"
+	add_child(liquids)
+	liquids.setup(player, survival)
+	var saver := Save3D.new()
+	saver.name = "Save3D"
+	add_child(saver)
+	saver.setup(self, terrain, blocks, survival, daynight)
 	_apply_quality()
 	_intro()
 
@@ -107,6 +126,11 @@ func _auto_quality() -> void:
 func _set_quality(q: int) -> void:
 	_quality = q
 	var vp := get_viewport()
+	var vr: int = [2, 3, 4][clampi(q, 0, 2)]
+	if terrain:
+		terrain.set_view(vr)
+	if blocks:
+		blocks.view_dist = float(vr) * 12.0 + 24.0
 	match q:
 		2:
 			vp.scaling_3d_scale = 1.0
@@ -170,6 +194,10 @@ func _build_environment() -> void:
 	fill.light_color = Color(0.55, 0.6, 1.0)
 	fill.light_energy = 0.25
 	add_child(fill)
+	daynight = DayNight.new()
+	daynight.name = "DayNight"
+	add_child(daynight)
+	daynight.setup(sun, fill, env, sky_mat)
 
 
 func _build_lights(list: Array) -> void:
@@ -371,7 +399,7 @@ func _build_ui() -> void:
 	hint_label.offset_right = 520
 	hint_label.offset_top = -64
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN · GOLPE\nPC: WASD · Shift correr · Espacio saltar · E interactuar · G golpear/excavar · C mochila"
+	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN · GOLPE · PONER\nPC: WASD · Shift correr · Espacio saltar · E interactuar · G golpear/excavar · B poner bloque · C mochila · 1-9 elegir bloque"
 	hint_label.add_theme_font_size_override("font_size", 20)
 	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint_label.add_theme_constant_override("outline_size", 8)

@@ -35,6 +35,21 @@ static func path_x(z: float) -> float:
 	return sin(z * 0.2) * PATH_AMP
 
 
+const LAKE_C := Vector2(-19.0, -12.0)
+const LAKE_R := 7.5
+const LAVA_Y := -1.3
+const WATER_Y := -0.5
+
+
+static func lake_dist(x: float, z: float) -> float:
+	# distancia normalizada al centro del lago (1.0 = orilla), con borde irregular
+	var dx := x - LAKE_C.x
+	var dz := z - LAKE_C.y
+	var a := atan2(dz, dx)
+	var r := LAKE_R * (1.0 + 0.16 * sin(a * 3.0 + 1.0) + 0.09 * sin(a * 5.0 + 2.0))
+	return sqrt(dx * dx + dz * dz) / r
+
+
 static func terrain_height(x: float, z: float, n: FastNoiseLite) -> float:
 	var d := sqrt(x * x + z * z)
 	var h := n.get_noise_2d(x, z) * 2.4 + n.get_noise_2d(x * 2.4 + 40.0, z * 2.4) * 0.45
@@ -44,7 +59,17 @@ static func terrain_height(x: float, z: float, n: FastNoiseLite) -> float:
 	if z > -1.0 and z < 38.0:
 		var near_path := smoothf(2.0, 6.0, absf(x - path_x(z)))
 		corridor = 1.0 - (1.0 - near_path) * smoothf(-1.0, 3.0, z) * smoothf(38.0, 30.0, z)
-	return h * flat * corridor
+	var r := maxf(h * flat * corridor, -0.9)
+	# foso de lava alrededor de la isla
+	var m := maxf(absf(x), absf(z))
+	var w := smoothf(31.0, 35.0, m) * (1.0 - smoothf(39.0, 41.5, m))
+	r = lerpf(r, -2.4, w)
+	# lago
+	var l := lake_dist(x, z)
+	if l < 1.35:
+		var lw := 1.0 - smoothf(0.55, 1.35, l)
+		r = lerpf(r, -1.35, lw)
+	return r
 
 
 static func smoothf(a: float, b: float, x: float) -> float:
@@ -85,6 +110,13 @@ static func _ground_color(a: Vector3, b: Vector3, c: Vector3, n: FastNoiseLite, 
 	col = col.lerp(Color(0.52, 0.42, 0.27), smoothf(8.5, 5.0, d) * 0.85)       # tierra alrededor de la cabaña
 	if m.z > 0.0 and m.z < 36.0 and absf(m.x - path_x(m.z)) < 1.3:
 		col = col.lerp(Color(0.55, 0.45, 0.30), 0.7)                            # camino de tierra
+	var mx := maxf(absf(m.x), absf(m.z))
+	col = col.lerp(Color(0.17, 0.12, 0.12), smoothf(29.0, 35.0, mx))              # roca volcanica del foso
+	if mx > 29.0:
+		col = col.lerp(Color(0.75, 0.22, 0.06), (1.0 - smoothf(LAVA_Y, LAVA_Y + 0.9, m.y)) * 0.8)   # brillo de la lava
+	var ll := lake_dist(m.x, m.z)
+	if ll < 1.6:
+		col = col.lerp(Color(0.80, 0.72, 0.48), 1.0 - smoothf(0.9, 1.6, ll))      # arena del lago
 	var j := rng.randf_range(-0.035, 0.035)
 	return Color(col.r + j, col.g + j, col.b + j)
 
@@ -386,12 +418,12 @@ static func _vcolor_emissive() -> StandardMaterial3D:
 static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 314
-	var out := {"lights": [], "page_points": [], "tree_sets": []}
+	var out := {"lights": [], "page_points": [], "trees": []}
 	var b := LP.Builder.new(true)
 	var em := LP.Builder.new(true)
 	# --- camino de piedras
 	var z := 5.2
-	while z < 35.0:
+	while z < 27.0:
 		var r := rng.randf_range(0.42, 0.62)
 		var px := path_x(z) + rng.randf_range(-0.12, 0.12)
 		b.add(LP.cyl(r, r * 1.05, 0.1, 7), LP.xf(Vector3(px, 0.03, z), Vector3(0, rng.randf() * 90.0, 0)), Color(0.60, 0.60, 0.66).lerp(Color(0.45, 0.5, 0.5), rng.randf()))
@@ -490,29 +522,12 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	parent.add_child(LP.mesh_instance(pg.build(), _vcolor_emissive()))
 	LP.box_collider(parent, tp + Vector3(0, 3, 0), Vector3(2.0, 6.0, 2.0))
 	# --- bosque (MultiMesh): pinos y árboles redondos
-	var pine := LP.Builder.new(true)
-	pine.add(LP.cyl(0.13, 0.2, 1.4, 6), LP.xf(Vector3(0, 0.7, 0)), Color(0.35, 0.22, 0.16))
-	pine.add(LP.cone(1.25, 1.7, 7), LP.xf(Vector3(0, 1.9, 0)), Color(0.13, 0.42, 0.36))
-	pine.add(LP.cone(1.0, 1.5, 7), LP.xf(Vector3(0, 2.9, 0)), Color(0.18, 0.5, 0.38))
-	pine.add(LP.cone(0.7, 1.3, 7), LP.xf(Vector3(0, 3.8, 0)), Color(0.24, 0.58, 0.4))
-	var round_a := LP.Builder.new(true)
-	round_a.add(LP.cyl(0.14, 0.22, 1.6, 6), LP.xf(Vector3(0, 0.8, 0)), Color(0.40, 0.25, 0.18))
-	round_a.add(LP.sphere(1.25, 8, 5), LP.xf(Vector3(0, 2.4, 0)), Color(0.32, 0.64, 0.30))
-	round_a.add(LP.sphere(0.9, 8, 4), LP.xf(Vector3(0.7, 3.0, 0.2)), Color(0.40, 0.72, 0.32))
-	round_a.add(LP.sphere(0.8, 8, 4), LP.xf(Vector3(-0.6, 2.9, -0.3)), Color(0.26, 0.58, 0.34))
-	var round_b := LP.Builder.new(true)
-	round_b.add(LP.cyl(0.14, 0.22, 1.6, 6), LP.xf(Vector3(0, 0.8, 0)), Color(0.45, 0.28, 0.2))
-	round_b.add(LP.sphere(1.25, 8, 5), LP.xf(Vector3(0, 2.4, 0)), Color(0.80, 0.52, 0.55))
-	round_b.add(LP.sphere(0.9, 8, 4), LP.xf(Vector3(0.7, 3.0, 0.2)), Color(0.88, 0.62, 0.62))
-	round_b.add(LP.sphere(0.8, 8, 4), LP.xf(Vector3(-0.6, 2.9, -0.3)), Color(0.70, 0.46, 0.60))
-	var tree_sets := [[pine, 34], [round_a, 20], [round_b, 8]]
-	var trunk_shapes := StaticBody3D.new()
-	parent.add_child(trunk_shapes)
+	# árboles: solo se decide DÓNDE van (misma distribución de siempre); los cubos los arma BlockWorld
+	var tree_sets := [[0, 34], [1, 20], [2, 8]]
 	for set in tree_sets:
-		var xforms: Array = []
-		var shapes: Array = []
+		var count := 0
 		var tries := 0
-		while xforms.size() < set[1] and tries < 900:
+		while count < set[1] and tries < 900:
 			tries += 1
 			var x := rng.randf_range(-38.0, 38.0)
 			var zz := rng.randf_range(-38.0, 38.0)
@@ -520,20 +535,10 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 				continue
 			var sc := rng.randf_range(0.85, 1.55)
 			var y := terrain_height(x, zz, n) - 0.05
-			xforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * rng.randf_range(0.9, 1.2), sc)), Vector3(x, y, zz)))
-			var cs := CollisionShape3D.new()
-			var sh := CylinderShape3D.new()
-			sh.radius = 0.35 * sc
-			sh.height = 3.0
-			cs.shape = sh
-			cs.position = Vector3(x, y + 1.5, zz)
-			trunk_shapes.add_child(cs)
-			shapes.append(cs)
-		var tree_mesh: ArrayMesh = set[0].build()
-		var tree_mat := LP.vmat(0.9, 0.1)
-		var tree_mm := _multimesh(tree_mesh, tree_mat, xforms)
-		parent.add_child(tree_mm)
-		out["tree_sets"].append({"mm": tree_mm, "mesh": tree_mesh, "mat": tree_mat, "xforms": xforms, "shapes": shapes})
+			rng.randf()
+			rng.randf_range(0.9, 1.2)
+			count += 1
+			out["trees"].append({"pos": Vector3(x, y, zz), "kind": set[0], "sc": sc})
 	# --- arbustos, rocas, hierba, flores, hongos luminosos
 	var bush := LP.Builder.new(true)
 	bush.add(LP.sphere(0.6, 7, 4), LP.xf(Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.0)), Color(0.24, 0.55, 0.32))
@@ -581,9 +586,6 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 		var h := rng.randf_range(28.0, 55.0)
 		mt.add(LP.cone(rng.randf_range(18.0, 30.0), h, 6), LP.xf(Vector3(cos(a) * r, h * 0.5 - 4.0, sin(a) * r), Vector3(0, rng.randf() * 60.0, 0)), Color(0.42, 0.40, 0.66).lerp(Color(0.62, 0.50, 0.72), rng.randf()))
 	parent.add_child(LP.mesh_instance(mt.build(), LP.vmat(1.0)))
-	# --- paredes invisibles del borde del mapa
-	for e in [[Vector3(0, 5, -39), Vector3(80, 12, 1)], [Vector3(0, 5, 39), Vector3(80, 12, 1)], [Vector3(-39, 5, 0), Vector3(1, 12, 80)], [Vector3(39, 5, 0), Vector3(1, 12, 80)]]:
-		LP.box_collider(parent, e[0], e[1])
 	parent.add_child(LP.mesh_instance(b.build(), LP.vmat(0.9, 0.1)))
 	parent.add_child(LP.mesh_instance(em.build(), _vcolor_emissive()))
 	return out
@@ -591,6 +593,8 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 
 static func _tree_spot_ok(x: float, z: float) -> bool:
 	if Vector2(x, z).length() < 11.5:
+		return false
+	if maxf(absf(x), absf(z)) > 29.0 or lake_dist(x, z) < 1.5:
 		return false
 	if z > -2.0 and z < 38.0 and absf(x - path_x(z)) < 5.0:
 		return false
@@ -636,3 +640,45 @@ static func _scatter(mesh: Mesh, mat: Material, n: FastNoiseLite, rng: RandomNum
 		var sc := rng.randf_range(smin, smax)
 		xforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc, sc)), Vector3(x, terrain_height(x, z, n) - 0.02, z)))
 	return _multimesh(mesh, mat, xforms)
+
+
+# ---------------------------------------------------------------- árboles estilizados
+static func _make_pine() -> LP.Builder:
+	var b := LP.Builder.new(true)
+	var bark := Color(0.34, 0.21, 0.15)
+	b.add(LP.cyl(0.14, 0.34, 4.2, 7), LP.xf(Vector3(0, 2.1, 0)), bark)
+	b.add(LP.cone(0.62, 0.7, 7), LP.xf(Vector3(0, 0.3, 0)), bark.darkened(0.1))
+	# [base y, radio, alto]
+	var tiers := [[2.0, 2.2, 2.3], [3.4, 1.85, 2.2], [4.7, 1.5, 2.1], [5.9, 1.2, 2.0], [7.0, 0.88, 1.8], [8.0, 0.55, 1.6]]
+	for i in tiers.size():
+		var t: Array = tiers[i]
+		var k := float(i) / float(tiers.size() - 1)
+		var col := Color(0.09, 0.33, 0.31).lerp(Color(0.34, 0.70, 0.45), k)
+		var off := Vector3(sin(float(i) * 2.1) * 0.07, 0, cos(float(i) * 2.1) * 0.07)
+		b.add(LP.cone(t[1], t[2], 8), LP.xf(Vector3(0, t[0] + t[2] * 0.5, 0) + off, Vector3(0, float(i) * 23.0, 0)), col)
+		# faldón inferior más claro para dar volumen por niveles
+		b.add(LP.cone(t[1] * 1.0, t[2] * 0.35, 8), LP.xf(Vector3(0, t[0] + t[2] * 0.12, 0) + off, Vector3(0, float(i) * 23.0 + 11.0, 0), Vector3(1.0, 1.0, 1.0)), col.lightened(0.1))
+	b.add(LP.cone(0.2, 1.1, 6), LP.xf(Vector3(0, 9.3, 0)), Color(0.55, 0.85, 0.55))
+	return b
+
+
+static func _make_round(greens: Array, bark: Color) -> LP.Builder:
+	var b := LP.Builder.new(true)
+	# tronco robusto con raíces y ramas
+	b.add(LP.cyl(0.32, 0.6, 3.6, 7), LP.xf(Vector3(0, 1.8, 0)), bark)
+	for r in 4:
+		var a := float(r) * 1.57 + 0.4
+		b.add(LP.cyl(0.07, 0.2, 1.1, 5), LP.xf(Vector3(cos(a) * 0.5, 0.25, sin(a) * 0.5), Vector3(sin(a) * -52.0, 0, cos(a) * 52.0)), bark.darkened(0.08))
+	b.add(LP.cyl(0.1, 0.2, 2.0, 5), LP.xf(Vector3(0.7, 4.0, 0.1), Vector3(0, 0, -38)), bark.lightened(0.05))
+	b.add(LP.cyl(0.1, 0.2, 1.8, 5), LP.xf(Vector3(-0.65, 3.9, -0.2), Vector3(0, 0, 40)), bark.lightened(0.05))
+	# copa por niveles: [x, y, z, radio, tono]
+	var blobs := [
+		[0.0, 4.4, 0.0, 2.1, 0], [1.6, 4.2, 0.6, 1.6, 0], [-1.5, 4.3, -0.7, 1.6, 0], [0.3, 4.0, -1.6, 1.5, 0], [-0.4, 4.1, 1.6, 1.5, 0],
+		[0.8, 5.6, 0.3, 1.9, 1], [-1.0, 5.5, -0.5, 1.7, 1], [0.1, 5.4, 1.2, 1.4, 1],
+		[0.0, 6.8, 0.0, 1.6, 2], [-0.8, 6.5, 0.5, 1.1, 2], [0.7, 6.6, -0.5, 1.0, 2],
+		[0.2, 7.7, 0.0, 0.95, 3],
+	]
+	for bl in blobs:
+		var c: Color = greens[bl[4]]
+		b.add(LP.sphere(bl[3], 8, 5), LP.xf(Vector3(bl[0], bl[1], bl[2]), Vector3(0, bl[0] * 40.0, 0), Vector3(1.0, 0.82, 1.0)), c.lightened(float(int(bl[0] * 7.0 + bl[2] * 5.0) % 3) * 0.03))
+	return b

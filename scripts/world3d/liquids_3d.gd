@@ -1,0 +1,250 @@
+extends Node3D
+const CabinBuilder := preload("res://scripts/world3d/cabin_builder.gd")
+# Lago de agua + foso de lava alrededor de la isla. Todo procedural (shaders), sin texturas.
+
+const LAVA_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+varying vec3 wp;
+
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float a = 0.5;
+	float s = 0.0;
+	for (int i = 0; i < 4; i++) {
+		s += vn(p) * a;
+		p = p * 2.03 + vec2(17.1, 9.3);
+		a *= 0.5;
+	}
+	return s;
+}
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = floor(wp.xz * 10.0) / 10.0;
+	vec2 dir = normalize(vec2(-p.y, p.x) + vec2(0.0001));
+	float t = TIME;
+	vec2 q = p * 0.16 - dir * t * 0.22;
+	vec2 w = vec2(fbm(q * 2.0 + 3.1 + t * 0.03), fbm(q * 2.0 + 7.7 - t * 0.02));
+	float f = fbm(q * 3.0 + w * 1.7 - dir * t * 0.15);
+	f += 0.04 * sin(t * 1.6 + p.x * 0.7 + p.y * 0.5);
+	f = floor(f * 8.0) / 8.0;
+	vec3 yel = vec3(1.0, 0.92, 0.35);
+	vec3 org = vec3(1.0, 0.45, 0.06);
+	vec3 red = vec3(0.65, 0.10, 0.03);
+	vec3 crust = vec3(0.10, 0.035, 0.03);
+	vec3 c = mix(yel, org, smoothstep(0.30, 0.42, f));
+	c = mix(c, red, smoothstep(0.42, 0.54, f));
+	c = mix(c, crust, smoothstep(0.56, 0.66, f));
+	ALBEDO = c * 1.25;
+}
+"""
+
+const WATER_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+varying vec3 wp;
+varying float edge;
+
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float wh(vec2 p, float t) {
+	float h = sin(p.x * 1.3 + t * 1.1) * 0.5 + sin(p.y * 1.7 - t * 0.9 + p.x * 0.4) * 0.5;
+	h += vn(p * 1.1 + vec2(t * 0.25, t * 0.12)) * 1.2;
+	h += vn(p * 2.3 - vec2(t * 0.18, -t * 0.3)) * 0.6;
+	return h * 0.05;
+}
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	edge = COLOR.r;
+	VERTEX.y += wh(wp.xz, TIME) * 0.8;
+}
+void fragment() {
+	vec2 p = floor(wp.xz * 8.0) / 8.0;
+	float t = TIME;
+	float e = 0.06;
+	float hx = wh(p + vec2(e, 0.0), t) - wh(p - vec2(e, 0.0), t);
+	float hz = wh(p + vec2(0.0, e), t) - wh(p - vec2(0.0, e), t);
+	vec3 wn = normalize(vec3(-hx * 9.0, 1.0, -hz * 9.0));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	// lineas de causticas que se mueven
+	float c1 = vn(p * 1.6 + vec2(t * 0.20, t * 0.08));
+	float c2 = vn(p * 2.1 - vec2(t * 0.12, t * 0.22));
+	float ca = 1.0 - smoothstep(0.0, 0.07, abs(c1 - c2));
+	float depth = clamp(1.0 - edge, 0.0, 1.0);
+	vec3 deep = vec3(0.04, 0.25, 0.42);
+	vec3 shallow = vec3(0.18, 0.66, 0.74);
+	vec3 col = mix(shallow, deep, smoothstep(0.1, 0.75, depth));
+	col += vec3(0.55, 0.85, 0.9) * ca * 0.28;
+	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	col = mix(col, vec3(0.62, 0.82, 0.95), fr * 0.55);
+	// espuma en la orilla
+	float fn = vn(p * 3.0 + vec2(t * 0.5, -t * 0.3));
+	float foam = smoothstep(0.80, 0.97, edge + (fn - 0.5) * 0.14);
+	foam = floor(foam * 3.0) / 3.0;
+	col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.85);
+	ALBEDO = col;
+	ROUGHNESS = 0.06;
+	SPECULAR = 0.7;
+	ALPHA = clamp(mix(0.78, 0.55, depth * 0.0) - (1.0 - smoothstep(0.0, 0.45, depth)) * 0.25 + foam * 0.2, 0.0, 1.0);
+}
+"""
+
+var player: CharacterBody3D
+var survival: Node
+var _walk0 := 3.2
+var _run0 := 5.8
+var _cool := 0.0
+var _wade := 0.0
+
+
+func setup(p: CharacterBody3D, surv: Node) -> void:
+	player = p
+	survival = surv
+	_walk0 = p.walk_speed
+	_run0 = p.run_speed
+	_build_lava()
+	_build_water()
+
+
+func _build_lava() -> void:
+	var sh := Shader.new()
+	sh.code = LAVA_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	var strips := [
+		[Vector3(0, CabinBuilder.LAVA_Y, -35.5), Vector2(84, 13)],
+		[Vector3(0, CabinBuilder.LAVA_Y, 35.5), Vector2(84, 13)],
+		[Vector3(-35.5, CabinBuilder.LAVA_Y, 0), Vector2(13, 58)],
+		[Vector3(35.5, CabinBuilder.LAVA_Y, 0), Vector2(13, 58)],
+	]
+	for s in strips:
+		var pm := PlaneMesh.new()
+		pm.size = s[1]
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.material_override = mat
+		mi.position = s[0]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		add_child(_embers(s[0], s[1]))
+
+
+func _embers(pos: Vector3, size: Vector2) -> CPUParticles3D:
+	var pt := CPUParticles3D.new()
+	pt.position = pos
+	pt.amount = 40
+	pt.lifetime = 3.5
+	pt.preprocess = 3.0
+	pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	pt.emission_box_extents = Vector3(size.x * 0.5, 0.05, size.y * 0.5)
+	pt.direction = Vector3(0, 1, 0)
+	pt.spread = 25.0
+	pt.initial_velocity_min = 0.5
+	pt.initial_velocity_max = 1.6
+	pt.gravity = Vector3(0, 0.15, 0)
+	pt.scale_amount_min = 0.5
+	pt.scale_amount_max = 1.2
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.85, 0.3, 1.0))
+	g.set_color(1, Color(1.0, 0.25, 0.05, 0.0))
+	pt.color_ramp = g
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.09, 0.09)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = m
+	pt.mesh = qm
+	pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return pt
+
+
+func _build_water() -> void:
+	var c := CabinBuilder.LAKE_C
+	var half := int(ceil(CabinBuilder.LAKE_R * 1.45))
+	var x0 := int(floor(c.x)) - half
+	var z0 := int(floor(c.y)) - half
+	var n := half * 2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n:
+		for i in n:
+			var xs := [float(x0 + i), float(x0 + i + 1)]
+			var zs := [float(z0 + j), float(z0 + j + 1)]
+			var l00 := CabinBuilder.lake_dist(xs[0], zs[0])
+			var l10 := CabinBuilder.lake_dist(xs[1], zs[0])
+			var l01 := CabinBuilder.lake_dist(xs[0], zs[1])
+			var l11 := CabinBuilder.lake_dist(xs[1], zs[1])
+			if minf(minf(l00, l10), minf(l01, l11)) > 1.3:
+				continue
+			var y := CabinBuilder.WATER_Y
+			var a := Vector3(xs[0], y, zs[0])
+			var b := Vector3(xs[1], y, zs[0])
+			var d := Vector3(xs[0], y, zs[1])
+			var e := Vector3(xs[1], y, zs[1])
+			_v(st, a, l00)
+			_v(st, d, l01)
+			_v(st, b, l10)
+			_v(st, b, l10)
+			_v(st, d, l01)
+			_v(st, e, l11)
+	var sh := Shader.new()
+	sh.code = WATER_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Lago"
+	add_child(mi)
+
+
+func _v(st: SurfaceTool, p: Vector3, l: float) -> void:
+	st.set_normal(Vector3.UP)
+	st.set_color(Color(clampf(l, 0.0, 1.5), 0, 0, 1))
+	st.add_vertex(p)
+
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	_cool = maxf(0.0, _cool - delta)
+	var pos := player.global_position
+	var m := maxf(absf(pos.x), absf(pos.z))
+	# lava: te devuelve a la cabaña
+	if m > 28.0 and m < 43.0 and pos.y < CabinBuilder.LAVA_Y + 0.15 and _cool <= 0.0:
+		_cool = 2.0
+		player.global_position = Vector3(0, 0.4, 6.5)
+		player.velocity = Vector3.ZERO
+		if survival and survival.has_method("_toast"):
+			survival._toast("¡La lava te devolvió a la cabaña!")
+	# agua: vadear (mas lento)
+	var wading := pos.y < CabinBuilder.WATER_Y - 0.1 and (CabinBuilder.lake_dist(pos.x, pos.z) < 1.4 or m >= 44.0)
+	_wade = move_toward(_wade, 1.0 if wading else 0.0, delta * 4.0)
+	var f := lerpf(1.0, 0.55, _wade)
+	player.walk_speed = _walk0 * f
+	player.run_speed = _run0 * f
