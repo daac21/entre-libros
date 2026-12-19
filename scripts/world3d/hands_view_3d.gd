@@ -243,10 +243,12 @@ func _process(delta: float) -> void:
 	if grounded:
 		_phase += spd * delta * 1.9
 
-	var rate_y := angle_difference(_lyaw, rig.yaw) / maxf(delta, 0.001)
-	var rate_p := (rig.pitch - _lpitch) / maxf(delta, 0.001)
-	_lyaw = rig.yaw
-	_lpitch = rig.pitch
+	var ryaw: float = rig.yaw
+	var rpitch: float = rig.pitch
+	var rate_y: float = angle_difference(_lyaw, ryaw) / maxf(delta, 0.001)
+	var rate_p: float = (rpitch - _lpitch) / maxf(delta, 0.001)
+	_lyaw = ryaw
+	_lpitch = rpitch
 	var tgt := Vector2(clampf(rate_y * 0.03, -0.08, 0.08), -clampf(rate_p * 0.03, -0.06, 0.06))
 	_sway = _sway.lerp(tgt, 1.0 - exp(-10.0 * delta))
 
