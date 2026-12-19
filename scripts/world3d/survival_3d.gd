@@ -80,6 +80,10 @@ var hotbar: HBoxContainer
 var exit_btn: Button
 var candy_btn: Button
 var hot_page := 0
+var fp: Node
+var crosshair: Label
+var view_btn: Button
+var reach_btn: Button
 const PER_PAGE := 6
 var torch: OmniLight3D
 var marker: MeshInstance3D
@@ -109,7 +113,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 
 
 func _ensure_actions() -> void:
-	var map := {"hit": [KEY_G, KEY_X], "craft": [KEY_C], "place": [KEY_B], "candy": [KEY_V]}
+	var map := {"hit": [KEY_G, KEY_X], "craft": [KEY_C], "place": [KEY_B], "candy": [KEY_V], "view": [KEY_F]}
 	for a in map.keys():
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -130,6 +134,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh()
 		elif event.keycode == KEY_Q or event.keycode == KEY_E:
 			_page(-1 if event.keycode == KEY_Q else 1)
+	elif event is InputEventMouseButton and event.pressed and fp != null and fp.active and not panel_open:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_cycle_item(-1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_cycle_item(1)
 
 
 # ---------------------------------------------------------------- bucle
@@ -147,6 +156,8 @@ func _physics_process(delta: float) -> void:
 		_do_place()
 	if free and Input.is_action_just_pressed("candy"):
 		_toggle_candy()
+	if free and Input.is_action_just_pressed("view"):
+		_toggle_view()
 	if Input.is_action_just_pressed("craft") and (free or panel_open):
 		_toggle_panel()
 	_animate_arm(delta)
@@ -179,8 +190,11 @@ func _facing() -> Vector3:
 
 # ---------------------------------------------------------------- puntería
 func _aim() -> Dictionary:
-	var space := level.get_world_3d().direct_space_state
 	var cam: Camera3D = rig.camera()
+	if fp != null and fp.active:
+		# primera persona: RayCast3D desde el centro de la cámara, alcance configurable
+		return _resolve(fp.ray_result(), cam.global_position, fp.reach)
+	var space := level.get_world_3d().direct_space_state
 	var chest := player.global_position + Vector3(0, 1.0, 0)
 	var from := cam.global_position
 	var dir := -cam.global_transform.basis.z
@@ -247,7 +261,7 @@ func _build_marker() -> void:
 
 
 func _update_marker() -> void:
-	if target.is_empty():
+	if target.is_empty() or (fp != null and fp.active):
 		marker.visible = false
 		return
 	marker.visible = true
@@ -268,8 +282,21 @@ func _best(cat: String) -> Array:
 	return [best, bp]
 
 
+func _tool_for_target() -> String:
+	if target.is_empty():
+		return "mano"
+	var cat := "tierra"
+	if target["type"] == "voxel":
+		cat = MINERAL_CAT.get(terrain.kind_of(target["voxel"]), "tierra")
+	else:
+		cat = blocks.cat_of(blocks.get_id(target["cell"]))
+	return _best(cat)[0]
+
+
 func _do_hit() -> void:
 	swing = 1.0
+	if fp != null and fp.active:
+		fp.hands.swing(_tool_for_target())
 	if target.is_empty():
 		return
 	if target["type"] == "voxel":
@@ -389,11 +416,11 @@ func _do_place() -> void:
 		return
 	var id: int = BW.FLOWER if sel in FLOWER_ITEMS else ITEM_BLOCK[sel]
 	if id != BW.TORCH and id != BW.RAMP and id != BW.FLOWER:
-		var pp := player.global_position
-		var ctr := Vector3(cell) + Vector3(0.5, 0.5, 0.5)
-		if absf(ctr.x - pp.x) < 0.8 and absf(ctr.z - pp.z) < 0.8 and ctr.y + 0.5 > pp.y and ctr.y - 0.5 < pp.y + 1.4:
+		if _overlaps_player(cell, 0.5 if id == BW.BRIDGE else 1.0):
 			_toast("Muévete, estás en medio")
 			return
+	if fp != null and fp.active:
+		fp.hands.swing("place")
 	var param := 0
 	if id == BW.FLOWER:
 		param = FLOWER_ITEMS.find(sel)
@@ -405,6 +432,52 @@ func _do_place() -> void:
 		chests[cell] = {}
 		_toast("Cofre puesto · apúntalo y toca PONER para abrirlo")
 	inv[sel] -= 1
+	_refresh()
+
+
+## ¿La celda choca con el cuerpo de Juli? Permite poner bloques bajo los pies al saltar.
+func _overlaps_player(cell: Vector3i, hgt: float) -> bool:
+	var pp := player.global_position
+	var lo := Vector3(cell)
+	var hi := lo + Vector3(1.0, hgt, 1.0)
+	return pp.x + 0.3 > lo.x + 0.001 and pp.x - 0.3 < hi.x - 0.001 \
+		and pp.z + 0.3 > lo.z + 0.001 and pp.z - 0.3 < hi.z - 0.001 \
+		and pp.y + 1.4 > lo.y + 0.001 and pp.y < hi.y - 0.03
+
+
+func held_name() -> String:
+	if sel != "" and int(inv.get(sel, 0)) > 0:
+		return sel
+	return "mano"
+
+
+func _toggle_view() -> void:
+	if fp == null or level._busy or panel_open:
+		return
+	fp.toggle()
+
+
+func _cycle_reach() -> void:
+	if fp != null:
+		fp.cycle_reach()
+		reach_btn.text = "Alcance %.1f" % fp.reach
+
+
+func on_view_changed(v: bool) -> void:
+	if crosshair:
+		crosshair.visible = not v
+	view_btn.text = "Vista: 1ª" if v else "Vista: 3ª"
+	reach_btn.visible = v
+	if v:
+		reach_btn.text = "Alcance %.1f" % fp.reach
+
+
+func _cycle_item(d: int) -> void:
+	var items := _hotbar_items()
+	if items.is_empty():
+		return
+	var i := items.find(sel)
+	sel = items[posmod(i + d, items.size())]
 	_refresh()
 
 
@@ -823,6 +896,7 @@ func _build_hud() -> void:
 	tool_label.modulate = Color(1, 1, 1, 0.85)
 	hud.add_child(tool_label)
 	var dot := _lbl(30)
+	crosshair = dot
 	dot.text = "+"
 	dot.set_anchors_preset(Control.PRESET_CENTER)
 	dot.offset_left = -10
@@ -850,6 +924,11 @@ func _build_hud() -> void:
 	hud.add_child(_top_button("Mochila", -310, -170, _toggle_panel))
 	candy_btn = _top_button("Candy: Ven", -640, -460, _toggle_candy)
 	hud.add_child(candy_btn)
+	view_btn = _top_button("Vista: 3ª", -810, -650, _toggle_view)
+	hud.add_child(view_btn)
+	reach_btn = _top_button("Alcance 4.5", -1000, -820, _cycle_reach)
+	reach_btn.visible = false
+	hud.add_child(reach_btn)
 	exit_btn = _top_button("Salir", -450, -330, _exit_underground)
 	exit_btn.visible = false
 	hud.add_child(exit_btn)

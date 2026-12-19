@@ -74,7 +74,7 @@ func _input(event: InputEvent) -> void:
 				_joy_origin = p
 				_joy_pos = p
 				_overlay.queue_redraw()
-			elif p.y < 90.0 and p.x > s.x - 520.0:
+			elif p.y < 90.0 and p.x > s.x - 1000.0:
 				pass  # botones del HUD
 			elif _look_idx == -1 and p.x >= s.x * 0.42:
 				_look_idx = event.index

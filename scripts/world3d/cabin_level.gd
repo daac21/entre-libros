@@ -12,6 +12,7 @@ const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
 const DigTerrain := preload("res://scripts/world3d/dig_terrain.gd")
 const Liquids := preload("res://scripts/world3d/liquids_3d.gd")
 const Save3D := preload("res://scripts/world3d/save_3d.gd")
+const FirstPerson := preload("res://scripts/world3d/first_person_3d.gd")
 const Survival3D := preload("res://scripts/world3d/survival_3d.gd")
 const BlockWorld := preload("res://scripts/world3d/block_world.gd")
 const DayNight := preload("res://scripts/world3d/day_night.gd")
@@ -76,6 +77,11 @@ func _ready() -> void:
 	liquids.name = "Liquids"
 	add_child(liquids)
 	liquids.setup(player, survival)
+	var fpv := FirstPerson.new()
+	fpv.name = "FirstPerson"
+	add_child(fpv)
+	fpv.setup(self, survival)
+	survival.fp = fpv
 	var saver := Save3D.new()
 	saver.name = "Save3D"
 	add_child(saver)

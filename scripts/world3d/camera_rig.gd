@@ -6,6 +6,9 @@ var target: Node3D
 var yaw := 0.0
 var pitch := -0.28
 var distance := 4.3
+var first_person := false
+var eye_height := 1.5
+var _tp_pitch := -0.28
 var _arm: SpringArm3D
 var _cam: Camera3D
 
@@ -29,7 +32,26 @@ func _ready() -> void:
 
 func look(rel: Vector2) -> void:
 	yaw -= rel.x * 0.0055
-	pitch = clampf(pitch - rel.y * 0.004, -1.0, 0.32)
+	if first_person:
+		pitch = clampf(pitch - rel.y * 0.004, -1.553, 1.553)   # ±89°: cielo y suelo
+	else:
+		pitch = clampf(pitch - rel.y * 0.004, -1.0, 0.32)
+
+
+func set_first_person(v: bool) -> void:
+	if v == first_person:
+		return
+	first_person = v
+	if v:
+		_tp_pitch = pitch
+		pitch = 0.0
+		_cam.near = 0.04
+		_cam.fov = 72.0
+		_arm.spring_length = 0.0
+	else:
+		pitch = clampf(_tp_pitch, -1.0, 0.32)
+		_cam.near = 0.1
+		_cam.fov = 64.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,6 +64,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	yaw -= Input.get_axis("cam_left", "cam_right") * 2.0 * delta
+	if first_person:
+		_arm.spring_length = 0.0
+		if target:
+			global_position = target.global_position + Vector3(0, eye_height, 0)
+		rotation = Vector3(pitch, yaw, 0)
+		return
 	_arm.spring_length = lerpf(_arm.spring_length, distance, 1.0 - exp(-6.0 * delta))
 	if target:
 		var goal := target.global_position + Vector3(0, 1.25, 0)
