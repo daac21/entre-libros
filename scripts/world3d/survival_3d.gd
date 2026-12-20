@@ -2,13 +2,15 @@ extends Node
 ## Supervivencia en la cabaña 3D (versión de bloques):
 ## - Golpea (G / X o botón GOLPE) árboles de cubos, tierra, piedra y minerales.
 ## - Pon bloques (B o botón PONER): tablones, troncos, piedra, rampas de techo, ventanas, antorchas.
-## - Fabrica en la Mochila (C). Semillas: plántalas en tierra y crece un árbol.
+## - Fabrica en el Inventario (C). Semillas: plántalas en tierra y crece un árbol.
 ## Todo es de esta sesión (no toca el guardado de la historia).
 
 const LowPoly := preload("res://scripts/world3d/lowpoly.gd")
 const BW := preload("res://scripts/world3d/block_world.gd")
 
-const RECIPES := [
+const Kitchen := preload("res://scripts/world3d/kitchen_db.gd")
+
+var RECIPES := [
 	{"id": "tablon", "gives": 4, "need": {"tronco": 1}},
 	{"id": "vara", "gives": 4, "need": {"tablon": 2}},
 	{"id": "rampa", "gives": 4, "need": {"tablon": 3}},
@@ -18,34 +20,56 @@ const RECIPES := [
 	{"id": "pigmento", "gives": 2, "need": {"flor_rosa": 1}},
 	{"id": "camino", "gives": 4, "need": {"piedra": 2}},
 	{"id": "puente", "gives": 4, "need": {"tablon": 3, "vara": 2}},
+	{"id": "mesa", "gives": 1, "need": {"tablon": 4}},
+	{"id": "puerta", "gives": 1, "need": {"tablon": 6}},
 	{"id": "casa", "gives": 1, "need": {"tablon": 24, "rampa": 4, "ventana": 2}},
 	{"id": "hacha", "tool": true, "need": {"vara": 2, "tablon": 3}},
 	{"id": "pala", "tool": true, "need": {"vara": 2, "tablon": 2}},
 	{"id": "pico", "tool": true, "need": {"vara": 2, "tablon": 3}},
+	{"id": "azada", "gives": 1, "need": {"vara": 2, "tablon": 2}},
+	{"id": "regadera", "gives": 1, "need": {"tablon": 3, "lingote_hierro": 1}},
+	{"id": "fertilizante", "gives": 2, "need": {"fibra": 3, "tierra": 2}},
+	{"id": "hacha_hierro", "tool": true, "req": "hacha", "need": {"vara": 2, "lingote_hierro": 3}},
+	{"id": "pala_hierro", "tool": true, "req": "pala", "need": {"vara": 2, "lingote_hierro": 2}},
+	{"id": "pico_hierro", "tool": true, "req": "pico", "need": {"vara": 2, "lingote_hierro": 3}},
+	{"id": "hilo", "gives": 2, "need": {"fibra": 2}},
+	{"id": "lingote_hierro", "gives": 1, "need": {"hierro": 2, "carbon": 1}},
+	{"id": "lingote_cobre", "gives": 1, "need": {"cobre": 2, "carbon": 1}},
+	{"id": "lingote_oro", "gives": 1, "need": {"oro": 2, "carbon": 1}},
+	{"id": "vidrio_claro", "gives": 2, "need": {"arena": 2, "carbon": 1}},
+	{"id": "cable_cobre", "gives": 3, "need": {"lingote_cobre": 1}},
 ]
+const ItemDB := preload("res://scripts/world3d/item_db.gd")
+const GearDB := preload("res://scripts/world3d/gear_db.gd")
+const InvUI := preload("res://scripts/world3d/inventory_ui_3d.gd")
 const NAMES := {"tronco": "Tronco", "tablon": "Tablón", "vara": "Vara", "semilla": "Semilla", "piedra": "Piedra",
 	"tierra": "Tierra", "carbon": "Carbón", "cobre": "Cobre", "diamante": "Diamante", "rampa": "Rampa de techo",
 	"ventana": "Ventana", "antorcha": "Antorcha", "pigmento": "Pigmento rosa", "cofre": "Cofre rosa", "flor_rosa": "Flor rosa", "flor_amarilla": "Flor amarilla",
-	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
+	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
 const PLACEABLE := ["tronco", "tablon", "piedra", "tierra", "rampa", "ventana", "antorcha", "semilla", "cofre",
-	"camino", "puente", "casa", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
+	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep"]
 const FLOWER_ITEMS := ["flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
 const ITEM_BLOCK := {"tronco": BW.LOG, "tablon": BW.PLANK, "piedra": BW.STONE, "tierra": BW.DIRT,
-	"rampa": BW.RAMP, "ventana": BW.GLASS, "antorcha": BW.TORCH, "cofre": BW.CHEST, "camino": BW.PATH, "puente": BW.BRIDGE}
+	"rampa": BW.RAMP, "ventana": BW.GLASS, "antorcha": BW.TORCH, "cofre": BW.CHEST, "camino": BW.PATH, "puente": BW.BRIDGE, "mesa": BW.TABLE,
+	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP}
 const DROP_COLOR := {"tronco": Color(0.45, 0.3, 0.17), "tablon": Color(0.75, 0.55, 0.32), "piedra": Color(0.55, 0.56, 0.62),
 	"tierra": Color(0.5, 0.34, 0.21), "carbon": Color(0.15, 0.15, 0.17), "cobre": Color(0.8, 0.46, 0.25),
 	"diamante": Color(0.4, 0.92, 0.95), "rampa": Color(0.4, 0.36, 0.66), "ventana": Color(0.7, 0.88, 0.98),
 	"antorcha": Color(1.0, 0.7, 0.25), "vara": Color(0.5, 0.32, 0.18), "pigmento": Color(1.0, 0.45, 0.70), "flor_rosa": Color(1.0, 0.45, 0.70), "flor_amarilla": Color(1.0, 0.86, 0.2),
-	"flor_azul": Color(0.35, 0.55, 1.0), "flor_roja": Color(0.92, 0.18, 0.18), "camino": Color(0.6, 0.57, 0.5), "puente": Color(0.66, 0.47, 0.28), "casa": Color(0.7, 0.5, 0.3), "cofre": Color(0.9, 0.4, 0.62), "semilla": Color(0.78, 0.5, 0.2)}
-const MINERAL_CAT := {"tierra": "tierra", "piedra": "piedra", "carbon": "mena", "cobre": "mena", "diamante": "mena"}
+	"flor_azul": Color(0.35, 0.55, 1.0), "flor_roja": Color(0.92, 0.18, 0.18), "camino": Color(0.6, 0.57, 0.5), "puente": Color(0.66, 0.47, 0.28), "casa": Color(0.7, 0.5, 0.3), "mesa": Color(0.7, 0.5, 0.3), "puerta": Color(0.62, 0.43, 0.25), "cofre": Color(0.9, 0.4, 0.62), "semilla": Color(0.78, 0.5, 0.2), "manzana": Color(0.85, 0.15, 0.15), "bambu": Color(0.5, 0.76, 0.3), "brote_bambu": Color(0.62, 0.84, 0.4),
+	"fibra": Color(0.62, 0.78, 0.35), "musgo": Color(0.3, 0.55, 0.22), "hongo": Color(0.85, 0.25, 0.22), "cactus": Color(0.25, 0.55, 0.28),
+	"bayas": Color(0.8, 0.1, 0.25), "flor_magica": Color(0.6, 0.5, 1.0), "planta_luminosa": Color(0.3, 0.95, 0.85),
+	"hierro": Color(0.78, 0.58, 0.46), "oro": Color(0.98, 0.8, 0.18), "cuarzo": Color(0.94, 0.9, 0.96), "esmeralda": Color(0.15, 0.78, 0.38),
+	"cristal_magico": Color(0.62, 0.38, 0.98), "arcilla": Color(0.6, 0.53, 0.48), "arena": Color(0.88, 0.78, 0.52), "grava": Color(0.55, 0.53, 0.5),
+	"hielo": Color(0.7, 0.88, 0.98), "hueso": Color(0.93, 0.9, 0.82), "lingote_hierro": Color(0.75, 0.75, 0.8), "lingote_cobre": Color(0.85, 0.5, 0.3),
+	"lingote_oro": Color(1.0, 0.85, 0.3), "vidrio_claro": Color(0.8, 0.93, 1.0), "cable_cobre": Color(0.85, 0.5, 0.3), "hilo": Color(0.95, 0.93, 0.85)}
+const MINERAL_CAT := {"tierra": "tierra", "piedra": "piedra", "carbon": "mena", "cobre": "mena", "diamante": "gema",
+	"hierro": "mena", "oro": "mena", "cuarzo": "mena", "esmeralda": "gema", "cristal_magico": "gema", "arcilla": "tierra",
+	"arena": "tierra", "grava": "tierra", "hielo": "mena"}
 # daño por golpe: herramienta -> tipo de material
-const POWER := {
-	"mano": {"madera": 1.0, "hoja": 1.0, "tierra": 0.34, "piedra": 0.0, "mena": 0.0},
-	"hacha": {"madera": 3.0, "hoja": 1.0, "tierra": 0.6, "piedra": 0.0, "mena": 0.0},
-	"pala": {"madera": 1.0, "hoja": 1.0, "tierra": 2.0, "piedra": 0.5, "mena": 0.0},
-	"pico": {"madera": 1.5, "hoja": 1.0, "tierra": 1.0, "piedra": 3.0, "mena": 2.0},
-}
-const HP := {"madera": 3.0, "hoja": 0.8, "tierra": 2.0, "piedra": 3.0, "mena": 4.0}
+const MANO_POWER := {"madera": 1.0, "hoja": 1.0, "tierra": 0.34, "piedra": 0.0, "mena": 0.0, "gema": 0.0}
+var POWER := {}
+const HP := {"madera": 3.0, "hoja": 0.8, "tierra": 2.0, "piedra": 3.0, "mena": 4.0, "gema": 6.0}
 const HIT_COOLDOWN := 0.4
 const REACH := 3.6
 
@@ -55,7 +79,12 @@ var blocks: Node3D
 var player: CharacterBody3D
 var rig: Node3D
 var inv := {}
-var tools := {"hacha": false, "pala": false, "pico": false}
+var tools := GearDB.initial_tools()
+var dur := {}
+var equipped := {}
+var combat: Node
+var health: Node
+var farming: Node
 var sel := ""
 var prog_voxel := {}
 var prog_block := {}
@@ -64,9 +93,22 @@ var target: Dictionary = {}
 var swing := 0.0
 var cd := 0.0
 var panel_open := false
+var hunger: Node
+var cooking: Node
+var fauna: Node
+var tab := "Inventario"
+var tab_btns := {}
+var panel_title: Label
+var eat_btn: Button
+var unlocked := {}        # recetas bloqueadas que ya se descubrieron (las demás están libres)
 var chests := {}          # Vector3i -> {item: cantidad}
 var chest_cell := Vector3i.ZERO
 var chest_open := false
+var station_open := false
+var station_kind := ""
+var station_panel: PanelContainer
+var station_list: VBoxContainer
+var station_title: Label
 var chest_panel: PanelContainer
 var chest_list: VBoxContainer
 var chest_title: Label
@@ -76,11 +118,27 @@ var tool_label: Label
 var toast_label: Label
 var panel: PanelContainer
 var panel_list: VBoxContainer
-var hotbar: HBoxContainer
+var hotbar: Control
+var invui: Node
 var exit_btn: Button
 var candy_btn: Button
 var hot_page := 0
 var fp: Node
+var touch: Node
+var holding := false
+var hold_pos := Vector2.ZERO
+var quick_place := false          # false = previsualización + confirmar · true = colocar al tocar
+var ghost: MeshInstance3D
+var ghost_mat: StandardMaterial3D
+var ghost_cell := Vector3i.ZERO
+var ghost_on := false
+var prog_bar: ProgressBar
+var cancel_btn: Button
+var quick_btn: Button
+var bag_btn: Button
+var _lock_until := 0
+var _idle_t := 0.0
+const TOUCH_REACH := 5.0
 var crosshair: Label
 var view_btn: Button
 var reach_btn: Button
@@ -94,6 +152,13 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	level = lvl
 	terrain = ter
 	blocks = bw
+	POWER = {"mano": MANO_POWER}
+	POWER.merge(GearDB.power_table())
+	RECIPES = RECIPES.filter(func(r): return not GearDB.is_gear(str(r["id"])))
+	RECIPES.append_array(GearDB.recipes())
+	for aid in Kitchen.COSTS.keys():
+		RECIPES.append({"id": aid, "gives": 1, "need": Kitchen.COSTS[aid]})
+	RECIPES.append({"id": "abono", "gives": 2, "need": {"comida_podrida": 2}})
 	player = lvl.player
 	rig = lvl.rig
 	player.floor_max_angle = deg_to_rad(52.0)   # para subir las rampas de techo
@@ -101,6 +166,13 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	_ensure_actions()
 	_build_hud()
 	_build_marker()
+	_build_ghost()
+	touch = lvl.touch
+	touch.tap.connect(_on_tap)
+	touch.hold_begin.connect(_on_hold_begin)
+	touch.hold_update.connect(_on_hold_update)
+	touch.hold_end.connect(_on_hold_end)
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -126,14 +198,12 @@ func _ensure_actions() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var i: int = event.keycode - KEY_1
-		if i >= 0 and i < PER_PAGE:
-			var items := _hotbar_items()
-			var idx := hot_page * PER_PAGE + i
-			if idx < items.size():
-				sel = items[idx]
-				_refresh()
+		if i >= 0 and i < InvUI.HOT:
+			invui.select_slot(i)
+			sel = invui.current_id()
+			_refresh()
 		elif event.keycode == KEY_Q or event.keycode == KEY_E:
-			_page(-1 if event.keycode == KEY_Q else 1)
+			_cycle_item(-1 if event.keycode == KEY_Q else 1)
 	elif event is InputEventMouseButton and event.pressed and fp != null and fp.active and not panel_open:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_cycle_item(-1)
@@ -147,9 +217,19 @@ func _physics_process(delta: float) -> void:
 		return
 	cd -= delta
 	var free: bool = player.control_enabled and not panel_open
-	target = _aim() if free else {}
+	var fp_on: bool = fp != null and fp.active
+	if not free and holding:
+		holding = false
+	if free and holding and not fp_on:
+		target = _aim_at(hold_pos)
+	else:
+		target = _aim() if free else {}
 	_update_marker()
-	if free and cd <= 0.0 and Input.is_action_pressed("hit"):
+	_update_progress()
+	_decay_progress(delta)
+	if ghost_on and not free:
+		_cancel_ghost()
+	if free and cd <= 0.0 and (Input.is_action_pressed("hit") or holding):
 		cd = HIT_COOLDOWN
 		_do_hit()
 	if free and Input.is_action_just_pressed("place"):
@@ -239,6 +319,212 @@ func _resolve(r: Dictionary, chest: Vector3, reach: float) -> Dictionary:
 	return {}
 
 
+# ---------------------------------------------------------------- toque directo
+func _now() -> int:
+	return Time.get_ticks_msec()
+
+
+func _can_act() -> bool:
+	return player.control_enabled and not panel_open and not level._busy and _now() >= _lock_until
+
+
+func _lock(ms: int = 250) -> void:
+	_lock_until = _now() + ms
+
+
+func _view_center() -> Vector2:
+	return get_viewport().get_visible_rect().size * 0.5
+
+
+## Rayo desde la cámara por el punto tocado. En primera persona siempre es el centro.
+func _aim_at(pos: Vector2) -> Dictionary:
+	if fp != null and fp.active:
+		return _aim()
+	var cam: Camera3D = rig.camera()
+	var from := cam.project_ray_origin(pos)
+	var dir := cam.project_ray_normal(pos)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 40.0, 1 | 8)
+	var chest := player.global_position + Vector3(0, 1.0, 0)
+	return _resolve(level.get_world_3d().direct_space_state.intersect_ray(q), chest, TOUCH_REACH)
+
+
+## Objeto interactivo (puerta de la cabaña, etc.) más cercano al toque y al alcance de Juli.
+func _tap_interactable(pos: Vector2) -> bool:
+	var cam: Camera3D = rig.camera()
+	var best: Node = null
+	var best_d := 150.0 if (fp != null and fp.active) else 110.0
+	for n in get_tree().get_nodes_in_group("interactable3d"):
+		if not n.enabled:
+			continue
+		if player.global_position.distance_to(n.global_position) > n.radius + 0.6:
+			continue
+		var wp: Vector3 = n.global_position + Vector3(0, n.prompt_height * 0.5, 0)
+		if cam.is_position_behind(wp):
+			continue
+		var d := cam.unproject_position(wp).distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = n
+	if best == null:
+		return false
+	var to: Vector3 = best.global_position - player.global_position
+	if Vector2(to.x, to.z).length() > 0.3:
+		player.model.rotation.y = atan2(-to.x, -to.z)
+	best.interact(player)
+	return true
+
+
+func _on_tap(pos: Vector2) -> void:
+	if not _can_act():
+		return
+	_lock()
+	var p := _view_center() if (fp != null and fp.active) else pos
+	if combat != null and combat.try_shoot(p):
+		_cancel_ghost()
+		return
+	if _tap_interactable(p):
+		_cancel_ghost()
+		return
+	var tgt := _aim_at(p)
+	if not tgt.is_empty() and tgt["type"] == "block":
+		var cell: Vector3i = tgt["cell"]
+		var id: int = blocks.get_id(cell)
+		if _use_block(cell, id):
+			_cancel_ghost()
+			return
+		if id == BW.TABLE:
+			_cancel_ghost()
+			_toggle_panel()
+			return
+		if id == BW.DOOR:
+			_cancel_ghost()
+			blocks.toggle_door(cell)
+			return
+		if id == BW.CROP and farming != null and farming.tap_crop(cell):
+			_cancel_ghost()
+			return
+	if farming != null and sel != "" and int(inv.get(sel, 0)) > 0 and farming.handles(sel):
+		_cancel_ghost()
+		farming.use(sel, tgt)
+		return
+	if sel == "" or int(inv.get(sel, 0)) <= 0 or not (sel in PLACEABLE):
+		return
+	if sel == "casa":
+		_cancel_ghost()
+		_build_house()
+		return
+	if tgt.is_empty():
+		_cancel_ghost()
+		return
+	var pc: Vector3i = tgt["place"]
+	if quick_place:
+		_place_with(tgt)
+		return
+	if ghost_on and pc == ghost_cell:
+		_cancel_ghost()
+		_place_with(tgt)
+		return
+	_show_ghost(pc)
+
+
+func _on_hold_begin(pos: Vector2) -> void:
+	if not _can_act():
+		return
+	_cancel_ghost()
+	holding = true
+	hold_pos = pos
+
+
+func _on_hold_update(pos: Vector2) -> void:
+	hold_pos = pos
+
+
+func _on_hold_end() -> void:
+	holding = false
+
+
+func _toggle_quick() -> void:
+	quick_place = not quick_place
+	quick_btn.text = "Colocar: rápido" if quick_place else "Colocar: con previa"
+	_cancel_ghost()
+
+
+func _build_ghost() -> void:
+	ghost_mat = StandardMaterial3D.new()
+	ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.38)
+	ghost_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.0, 1.0, 1.0)
+	ghost = MeshInstance3D.new()
+	ghost.mesh = bm
+	ghost.material_override = ghost_mat
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.visible = false
+	level.add_child(ghost)
+
+
+func _show_ghost(cell: Vector3i) -> void:
+	ghost_cell = cell
+	ghost_on = true
+	var why := _can_place(cell)
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.38) if why == "" else Color(1.0, 0.3, 0.3, 0.38)
+	var tall := 2.0 if sel == "puerta" else (0.5 if sel == "puente" else 1.0)
+	ghost.scale = Vector3(1.0, tall, 1.0)
+	ghost.position = Vector3(cell) + Vector3(0.5, tall * 0.5, 0.5)
+	ghost.visible = true
+	cancel_btn.visible = true
+	if why != "":
+		_toast(why)
+
+
+func _cancel_ghost() -> void:
+	ghost_on = false
+	if ghost:
+		ghost.visible = false
+	if cancel_btn:
+		cancel_btn.visible = false
+
+
+func _target_progress() -> float:
+	if target.is_empty():
+		return 0.0
+	if target["type"] == "voxel":
+		var v: Vector3i = target["voxel"]
+		var cat: String = MINERAL_CAT.get(terrain.kind_of(v), "tierra")
+		return clampf(float(prog_voxel.get(v, 0.0)) / float(HP[cat]), 0.0, 1.0)
+	var c: Vector3i = target["cell"]
+	var cat2: String = blocks.cat_of(blocks.get_id(c))
+	return clampf(float(prog_block.get(c, 0.0)) / float(HP[cat2]), 0.0, 1.0)
+
+
+func _update_progress() -> void:
+	if not holding or target.is_empty():
+		prog_bar.visible = false
+		return
+	var world := terrain.block_center(target["voxel"]) if target["type"] == "voxel" else Vector3(target["cell"]) + Vector3(0.5, 0.5, 0.5)
+	var cam: Camera3D = rig.camera()
+	if cam.is_position_behind(world):
+		prog_bar.visible = false
+		return
+	var sp := cam.unproject_position(world)
+	prog_bar.position = sp - Vector2(48, 52)
+	prog_bar.value = _target_progress()
+	prog_bar.visible = true
+
+
+## Si sueltas, el progreso de extracción se pierde tras un instante (como en Minecraft).
+func _decay_progress(delta: float) -> void:
+	if holding or Input.is_action_pressed("hit"):
+		_idle_t = 0.0
+		return
+	_idle_t += delta
+	if _idle_t > 0.7 and (not prog_block.is_empty() or not prog_voxel.is_empty()):
+		prog_block.clear()
+		prog_voxel.clear()
+
+
 func _build_marker() -> void:
 	var b := LowPoly.Builder.new(true)
 	var t := 0.025
@@ -261,7 +547,7 @@ func _build_marker() -> void:
 
 
 func _update_marker() -> void:
-	if target.is_empty() or (fp != null and fp.active):
+	if target.is_empty() or (fp != null and fp.active) or not (holding or Input.is_action_pressed("hit")):
 		marker.visible = false
 		return
 	marker.visible = true
@@ -276,7 +562,7 @@ func _best(cat: String) -> Array:
 	var best := "mano"
 	var bp: float = POWER["mano"][cat]
 	for t in tools.keys():
-		if tools[t] and POWER[t][cat] > bp:
+		if tools[t] and POWER.has(t) and POWER[t][cat] > bp:
 			best = t
 			bp = POWER[t][cat]
 	return [best, bp]
@@ -298,7 +584,14 @@ func _do_hit() -> void:
 	if fp != null and fp.active:
 		fp.hands.swing(_tool_for_target())
 	if target.is_empty():
+		if hunger:
+			hunger.spend(0.03)
 		return
+	var used := _tool_for_target()
+	if used != "mano":
+		wear(used, 1.0)
+	if hunger:
+		hunger.spend(0.14 if target["type"] == "voxel" else 0.1)
 	if target["type"] == "voxel":
 		_hit_voxel(target["voxel"])
 	else:
@@ -308,8 +601,8 @@ func _do_hit() -> void:
 func _hit_cell(c: Vector3i) -> void:
 	var id: int = blocks.get_id(c)
 	var cat: String = blocks.cat_of(id)
-	if id == BW.CHEST and not chests.get(c, {}).is_empty():
-		_toast("Vacía el cofre antes de romperlo")
+	if (id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER) and not chests.get(c, {}).is_empty():
+		_toast("Vacíalo antes de romperlo")
 		return
 	var lparam: int = blocks.get_param(c)
 	var pick := _best(cat)
@@ -320,7 +613,7 @@ func _hit_cell(c: Vector3i) -> void:
 	var ctr := Vector3(c) + Vector3(0.5, 0.5, 0.5)
 	var bc := Color(0.35, 0.65, 0.3)
 	match id:
-		BW.LOG, BW.PLANK, BW.RAMP, BW.ROOF:
+		BW.LOG, BW.PLANK, BW.RAMP, BW.ROOF, BW.TABLE, BW.DOOR:
 			bc = Color(0.55, 0.38, 0.2)
 		BW.STONE:
 			bc = Color(0.55, 0.56, 0.62)
@@ -330,6 +623,10 @@ func _hit_cell(c: Vector3i) -> void:
 			bc = Color(0.7, 0.88, 0.98)
 		BW.CHEST:
 			bc = Color(0.93, 0.46, 0.66)
+		BW.FRIDGE, BW.FREEZER, BW.OVEN, BW.STOVE:
+			bc = Color(0.8, 0.82, 0.86)
+		BW.PREP:
+			bc = Color(0.75, 0.55, 0.35)
 		BW.PATH:
 			bc = Color(0.6, 0.57, 0.5)
 		BW.BRIDGE:
@@ -339,16 +636,45 @@ func _hit_cell(c: Vector3i) -> void:
 		BW.LEAVES:
 			if lparam >= 4 and lparam < 8:
 				bc = Color(1.0, 0.55, 0.72)
+		BW.BAMBOO:
+			bc = Color(0.5, 0.76, 0.3)
 	_burst(ctr, bc)
 	if prog >= HP[cat]:
 		prog_block.erase(c)
+		if id == BW.CROP and farming != null:
+			farming.break_crop(c)
+			return
+		if id == BW.FARM and farming != null:
+			farming.on_farm_removed(c)
+		if id == BW.PLANT and lparam == 8:
+			blocks.set_block(c, BW.PLANT, 2)
+			_spawn_drop("bayas", ctr)
+			_spawn_drop("bayas", ctr + Vector3(0.1, 0.2, 0.0))
+			get_tree().create_timer(90.0).timeout.connect(_regrow_berries.bind(c))
+			return
 		var kind: String = blocks.drop_of(id)
+		if id == BW.PLANT:
+			kind = blocks.plant_drop(lparam)
 		if id == BW.LEAVES and lparam >= 4 and lparam < 8 and randf() < 0.45:
 			kind = "pigmento"
-		if id == BW.CHEST:
+		if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER:
 			chests.erase(c)
 		if id == BW.FLOWER:
 			kind = FLOWER_ITEMS[lparam & 3]
+		if id == BW.BAMBOO:
+			var is_root: bool = blocks.get_id(c + Vector3i(0, -1, 0)) != BW.BAMBOO
+			var upc := c + Vector3i(0, 1, 0)
+			while blocks.get_id(upc) == BW.BAMBOO:
+				blocks.remove_block(upc, false)
+				_spawn_drop("bambu", Vector3(upc) + Vector3(0.5, 0.5, 0.5))
+				upc += Vector3i(0, 1, 0)
+			kind = "brote_bambu" if is_root else "bambu"
+		if id == BW.DOOR:
+			var pc = blocks.door_partner(c)
+			if pc != null:
+				blocks.remove_block(pc)
+			if (lparam & 4) != 0:
+				kind = ""
 		blocks.remove_block(c)
 		if kind != "":
 			_spawn_drop(kind, ctr)
@@ -374,64 +700,135 @@ func _hit_voxel(v: Vector3i) -> void:
 		prog_voxel.erase(v)
 		terrain.dig(v)
 		_spawn_drop(kind, c + Vector3(0, 0.3, 0))
+		if kind == "piedra" and randf() < 0.03:
+			_spawn_drop("hueso", c + Vector3(0, 0.4, 0.2))
 	else:
 		prog_voxel[v] = prog
 
 
 # ---------------------------------------------------------------- poner
 func _hotbar_items() -> Array:
-	var out: Array = []
-	for k in PLACEABLE:
-		if int(inv.get(k, 0)) > 0:
-			out.append(k)
-	return out
+	return invui.hot_ids()
 
 
 func _do_place() -> void:
-	if not target.is_empty() and target["type"] == "block" and blocks.get_id(target["cell"]) == BW.CHEST:
-		_open_chest(target["cell"])
+	if not target.is_empty() and target["type"] == "block" and _use_block(target["cell"], blocks.get_id(target["cell"])):
 		return
+	_place_with(target)
+
+
+## ¿Se puede poner el objeto seleccionado en esa celda? "" = sí; si no, el motivo.
+func _can_place(cell: Vector3i) -> String:
+	if blocks.has_block(cell) or terrain.solid_world(cell):
+		return "Ahí no cabe"
+	if sel == "puerta":
+		var up := cell + Vector3i(0, 1, 0)
+		if blocks.has_block(up) or terrain.solid_world(up):
+			return "La puerta necesita 2 bloques de alto"
+	var id: int = BW.FLOWER if sel in FLOWER_ITEMS else int(ITEM_BLOCK.get(sel, BW.PLANK))
+	if id != BW.TORCH and id != BW.RAMP and id != BW.FLOWER and sel != "semilla" and sel != "brote_bambu":
+		var h := 0.5 if id == BW.BRIDGE else (2.0 if sel == "puerta" else 1.0)
+		if _overlaps_player(cell, h):
+			return "Muévete, estás en medio"
+	if _object_in_cell(cell):
+		return "Hay un objeto en medio"
+	return ""
+
+
+## ¿Hay un objeto sólido (mueble, animal…) dentro de la celda? El terreno y los bloques no cuentan.
+func _object_in_cell(cell: Vector3i) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.9, 0.9, 0.9)
+	q.shape = bs
+	q.transform = Transform3D(Basis(), Vector3(cell) + Vector3(0.5, 0.5, 0.5))
+	q.collision_mask = 1 | 4
+	for r in level.get_world_3d().direct_space_state.intersect_shape(q, 8):
+		var col: Object = r["collider"]
+		if col != null and not col.has_meta("dig") and not col.has_meta("blk"):
+			return true
+	return false
+
+
+func _place_with(tgt: Dictionary) -> bool:
 	if sel == "" or int(inv.get(sel, 0)) <= 0:
 		_toast("Elige algo de tu inventario abajo")
-		return
+		return false
+	if ItemDB.is_food(sel):
+		_eat(sel)
+		return true
+	if farming != null and farming.handles(sel):
+		return farming.use(sel, tgt)
 	if sel == "casa":
 		_build_house()
-		return
-	if target.is_empty():
-		return
-	var cell: Vector3i = target["place"]
-	if blocks.has_block(cell) or terrain.solid_world(cell):
-		_toast("Ahí no cabe")
-		return
+		return true
+	if tgt.is_empty():
+		return false
+	var cell: Vector3i = tgt["place"]
+	var why := _can_place(cell)
+	if why != "":
+		_toast(why)
+		return false
 	if sel == "semilla":
-		var on_dirt: bool = target["type"] == "voxel" or blocks.get_id(target.get("cell", Vector3i.ZERO)) == BW.DIRT
+		var on_dirt: bool = tgt["type"] == "voxel" or blocks.get_id(tgt.get("cell", Vector3i.ZERO)) == BW.DIRT
 		if not on_dirt:
 			_toast("La semilla va en la tierra")
-			return
+			return false
 		blocks.set_block(cell, BW.LEAVES, 1)
 		get_tree().create_timer(22.0).timeout.connect(_grow.bind(cell))
 		inv[sel] -= 1
 		_toast("Brote plantado")
 		_refresh()
-		return
+		return true
+	if sel == "brote_bambu":
+		var on_ground: bool = tgt["type"] == "voxel" or blocks.get_id(tgt.get("cell", Vector3i.ZERO)) == BW.DIRT
+		if not on_ground:
+			_toast("El bambú va en el suelo o en tierra")
+			return false
+		blocks.set_block(cell, BW.BAMBOO, 0)
+		inv[sel] -= 1
+		_toast("Brote de bambú plantado")
+		_after_place()
+		return true
+	if sel == "puerta":
+		var f := _facing()
+		var axis := 1 if absf(f.x) > absf(f.z) else 0
+		blocks.set_block(cell, BW.DOOR, axis, false)
+		blocks.set_block(cell + Vector3i(0, 1, 0), BW.DOOR, axis | 4, false)
+		blocks.flush()
+		inv[sel] -= 1
+		_after_place()
+		return true
 	var id: int = BW.FLOWER if sel in FLOWER_ITEMS else ITEM_BLOCK[sel]
-	if id != BW.TORCH and id != BW.RAMP and id != BW.FLOWER:
-		if _overlaps_player(cell, 0.5 if id == BW.BRIDGE else 1.0):
-			_toast("Muévete, estás en medio")
-			return
-	if fp != null and fp.active:
-		fp.hands.swing("place")
 	var param := 0
 	if id == BW.FLOWER:
 		param = FLOWER_ITEMS.find(sel)
+	if id == BW.FRIDGE or id == BW.FREEZER or id == BW.OVEN or id == BW.STOVE or id == BW.PREP:
+		var f3 := _facing()
+		if absf(f3.x) > absf(f3.z):
+			param = 2 if f3.x < 0.0 else 3
+		else:
+			param = 0 if f3.z < 0.0 else 1
 	if id == BW.RAMP:
-		var f := _facing()
-		param = posmod(roundi(atan2(-f.z, f.x) / (PI * 0.5)), 4)
+		var f2 := _facing()
+		param = posmod(roundi(atan2(-f2.z, f2.x) / (PI * 0.5)), 4)
 	blocks.set_block(cell, id, param)
 	if id == BW.CHEST:
 		chests[cell] = {}
-		_toast("Cofre puesto · apúntalo y toca PONER para abrirlo")
+		_toast("Cofre puesto · tócalo para abrirlo")
+	elif id == BW.FRIDGE or id == BW.FREEZER:
+		chests[cell] = {}
+		_toast("Puesto · tócalo para guardar comida")
+	elif id == BW.OVEN or id == BW.STOVE or id == BW.PREP:
+		_toast("Puesto · tócalo para cocinar")
 	inv[sel] -= 1
+	_after_place()
+	return true
+
+
+func _after_place() -> void:
+	if fp != null and fp.active:
+		fp.hands.swing("place")
 	_refresh()
 
 
@@ -446,8 +843,13 @@ func _overlaps_player(cell: Vector3i, hgt: float) -> bool:
 
 
 func held_name() -> String:
-	if sel != "" and int(inv.get(sel, 0)) > 0:
-		return sel
+	if sel != "" and tools.get(sel, false):
+		return "mano" if GearDB.is_armor(sel) else sel
+	if sel != "" and int(inv.get(sel, 0)) > 0 and not ItemDB.is_food(sel):
+		if ItemDB.is_seed(sel):
+			return "semilla"
+		if sel in PLACEABLE or sel in ItemDB.farm_items():
+			return sel
 	return "mano"
 
 
@@ -464,6 +866,8 @@ func _cycle_reach() -> void:
 
 
 func on_view_changed(v: bool) -> void:
+	if touch:
+		touch.hold_looks = v
 	if crosshair:
 		crosshair.visible = not v
 	view_btn.text = "Vista: 1ª" if v else "Vista: 3ª"
@@ -473,11 +877,9 @@ func on_view_changed(v: bool) -> void:
 
 
 func _cycle_item(d: int) -> void:
-	var items := _hotbar_items()
-	if items.is_empty():
-		return
-	var i := items.find(sel)
-	sel = items[posmod(i + d, items.size())]
+	_cancel_ghost()
+	invui.cycle(d)
+	sel = invui.current_id()
 	_refresh()
 
 
@@ -541,6 +943,11 @@ func _build_house() -> void:
 	_refresh()
 
 
+func _regrow_berries(cell: Vector3i) -> void:
+	if blocks.get_id(cell) == BW.PLANT and blocks.get_param(cell) == 2:
+		blocks.set_block(cell, BW.PLANT, 8)
+
+
 func _grow(cell: Vector3i) -> void:
 	if blocks.get_id(cell) != BW.LEAVES:
 		return
@@ -567,7 +974,12 @@ func _spawn_drop(kind: String, pos: Vector3) -> void:
 			mi.mesh = LowPoly.box(Vector3(0.2, 0.2, 0.2))
 			mi.rotation = Vector3(0, randf() * TAU, 0)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = DROP_COLOR.get(kind, Color(0.6, 0.6, 0.6))
+	var dcol := Color(0.6, 0.6, 0.6)
+	if ItemDB.CROPS.has(kind):
+		dcol = ItemDB.CROPS[kind][3]
+	elif ItemDB.is_seed(kind):
+		dcol = Color(0.78, 0.5, 0.2)
+	mat.albedo_color = DROP_COLOR.get(kind, dcol)
 	mat.roughness = 0.9
 	mi.material_override = mat
 	mi.position = pos
@@ -608,9 +1020,7 @@ func _update_drops(delta: float) -> void:
 				inv[k] = int(inv.get(k, 0)) + 1
 				n.queue_free()
 				drops.erase(d)
-				_toast("+1 " + NAMES.get(k, k))
-				if sel == "" and k in PLACEABLE:
-					sel = k
+				_toast("+1 " + _iname(k))
 				_refresh()
 
 
@@ -639,6 +1049,8 @@ func _burst(pos: Vector3, color: Color) -> void:
 func _can_craft(r: Dictionary) -> bool:
 	if r.get("tool", false) and tools[r["id"]]:
 		return false
+	if r.has("req_type") and not _has_tool_type(str(r["req_type"]), int(r["req_tier"])):
+		return false
 	for k in r["need"].keys():
 		if int(inv.get(k, 0)) < r["need"][k]:
 			return false
@@ -652,17 +1064,102 @@ func _craft(id: String) -> void:
 				inv[k] = int(inv.get(k, 0)) - r["need"][k]
 			if r.get("tool", false):
 				tools[id] = true
+				dur[id] = GearDB.max_dur(id)
+				if GearDB.is_armor(id) and not equipped.has(GearDB.type_of(id)):
+					equip(id)
 			else:
 				inv[id] = int(inv.get(id, 0)) + r["gives"]
-				if sel == "" and id in PLACEABLE:
-					sel = id
-			_toast("¡Hecho: " + NAMES[id] + "!")
+			_toast("¡Hecho: " + _iname(id) + "!")
 	_refresh()
+
+
+# ---------------------------------------------------------------- equipo y durabilidad
+func _has_tool_type(type: String, min_tier: int) -> bool:
+	for t in tools.keys():
+		if tools[t] and GearDB.type_of(t) == type and GearDB.tier_index(t) >= min_tier:
+			return true
+	return false
+
+
+func durability_fraction(id: String) -> float:
+	if not tools.get(id, false):
+		return -1.0
+	var m := GearDB.max_dur(id)
+	if m <= 0.0:
+		return -1.0
+	return clampf(float(dur.get(id, m)) / m, 0.0, 1.0)
+
+
+func wear(id: String, amount: float) -> void:
+	if not tools.get(id, false):
+		return
+	var m := GearDB.max_dur(id)
+	var left: float = float(dur.get(id, m)) - amount
+	if left > 0.0:
+		dur[id] = left
+		if invui:
+			invui.refresh_hotbar()
+		return
+	_break(id)
+
+
+func _break(id: String) -> void:
+	tools[id] = false
+	dur.erase(id)
+	var ty := GearDB.type_of(id)
+	if GearDB.is_armor(id) and equipped.get(ty, "") == id:
+		equipped.erase(ty)
+		_update_armor_visual()
+	_toast("¡Se rompió: %s!" % _iname(id))
+	_refresh()
+
+
+func equip(id: String) -> void:
+	if not GearDB.is_armor(id) or not tools.get(id, false):
+		return
+	equipped[GearDB.type_of(id)] = id
+	_update_armor_visual()
+	_refresh()
+
+
+func unequip(slot: String) -> void:
+	equipped.erase(slot)
+	_update_armor_visual()
+	_refresh()
+
+
+func armor_total() -> int:
+	var tot := 0
+	for k in equipped.keys():
+		tot += GearDB.defense(str(equipped[k]))
+	return tot
+
+
+func armor_reduction() -> float:
+	return clampf(float(armor_total()) * GearDB.DEF_FACTOR, 0.0, 0.7)
+
+
+## Cada golpe recibido desgasta un poco cada pieza puesta.
+func wear_armor() -> void:
+	for k in equipped.keys():
+		wear(str(equipped[k]), 1.0)
+
+
+func _update_armor_visual() -> void:
+	if player != null and player.model != null and player.model.has_method("set_armor"):
+		player.model.set_armor(equipped)
+	if health:
+		health.refresh_armor()
 
 
 func _toggle_panel() -> void:
 	if chest_open:
 		_close_chest()
+		return
+	if station_open:
+		if cooking and cooking.running:
+			return
+		_close_station()
 		return
 	if not panel_open and level._busy:
 		return
@@ -677,68 +1174,122 @@ func _toggle_panel() -> void:
 
 
 func _refresh() -> void:
-	if inv_label == null:
+	if inv_label == null or invui == null:
 		return
-	var parts: Array = []
-	for k in NAMES.keys():
-		if int(inv.get(k, 0)) > 0:
-			parts.append("%s %d" % [NAMES[k], inv[k]])
-	inv_label.text = "  ·  ".join(parts) if parts.size() > 0 else "Mochila vacía: golpea un árbol"
-	var have: Array = []
-	for t in tools.keys():
-		if tools[t]:
-			have.append(NAMES[t])
-	tool_label.text = "Herramientas: " + (", ".join(have) if have.size() > 0 else "solo las manos")
-	# barra de bloques para poner
-	var items := _hotbar_items()
-	if sel != "" and not (sel in items):
-		sel = items[0] if items.size() > 0 else ""
-	if sel == "" and items.size() > 0:
-		sel = items[0]
-	for c in hotbar.get_children():
-		c.queue_free()
-	var pages := maxi(1, ceili(float(items.size()) / float(PER_PAGE)))
-	var si := items.find(sel)
-	if si >= 0:
-		hot_page = si / PER_PAGE
-	hot_page = clampi(hot_page, 0, pages - 1)
-	if pages > 1:
-		hotbar.add_child(_page_button("◀", -1))
-	for n in range(hot_page * PER_PAGE, mini(items.size(), (hot_page + 1) * PER_PAGE)):
-		var k: String = items[n]
-		var b := Button.new()
-		b.text = "%d %s %d" % [n - hot_page * PER_PAGE + 1, NAMES[k], inv[k]]
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 17)
-		if k == sel:
-			b.modulate = Color(1.0, 0.9, 0.4)
-		b.pressed.connect(_select.bind(k))
-		hotbar.add_child(b)
-	if pages > 1:
-		hotbar.add_child(_page_button("▶", 1))
+	inv_label.visible = false
+	tool_label.visible = false
+	invui.sync()
+	if sel != invui.current_id():
+		if sel != "" and invui.owned(sel):
+			invui.select_item(sel)
+		else:
+			sel = invui.current_id()
+	invui.refresh_hotbar()
 	if not panel_open:
+		eat_btn.visible = sel != "" and ItemDB.is_food(sel) and int(inv.get(sel, 0)) > 0
+		if eat_btn.visible:
+			eat_btn.text = "Comer " + _iname(sel)
 		return
 	for c in panel_list.get_children():
 		c.queue_free()
+	panel_title.text = "Inventario" if tab == "Inventario" else "Inventario · " + tab
+	for t in tab_btns.keys():
+		tab_btns[t].modulate = Color(1.0, 0.9, 0.4) if t == tab else Color.WHITE
+	match tab:
+		"Inventario":
+			invui.fill_panel(panel_list)
+		"Equipo":
+			_fill_recipes(false, true)
+		"Fabricar":
+			_fill_recipes(false)
+		"Recetas":
+			_fill_recipes(true)
+		"Herramientas":
+			for t in tools.keys():
+				if not tools[t]:
+					continue
+				var l := Label.new()
+				l.text = "%s  —  durabilidad %d / %d" % [_iname(t), int(dur.get(t, GearDB.max_dur(t))), int(GearDB.max_dur(t))]
+				l.add_theme_font_size_override("font_size", 20)
+				panel_list.add_child(l)
+			_fill_items()
+		_:
+			_fill_items()
+	eat_btn.visible = sel != "" and ItemDB.is_food(sel) and int(inv.get(sel, 0)) > 0 and not panel_open
+	if eat_btn.visible:
+		eat_btn.text = "Comer " + _iname(sel)
+
+
+func _fill_items() -> void:
+	var any := false
+	for k in _all_items():
+		if int(inv.get(k, 0)) <= 0 or ItemDB.tab_of(k) != tab:
+			continue
+		any = true
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var l2 := Label.new()
+		l2.text = "%s  x%d" % [_iname(k), inv[k]]
+		if ItemDB.is_food(k):
+			l2.text += "  (+%d hambre)" % ItemDB.food(k)
+		l2.custom_minimum_size = Vector2(330, 0)
+		l2.add_theme_font_size_override("font_size", 20)
+		row.add_child(l2)
+		if ItemDB.is_food(k) or k in PLACEABLE or k in ItemDB.farm_items():
+			var b2 := Button.new()
+			b2.text = "Comer" if ItemDB.is_food(k) else "Elegir"
+			b2.focus_mode = Control.FOCUS_NONE
+			b2.add_theme_font_size_override("font_size", 19)
+			if ItemDB.is_food(k):
+				b2.pressed.connect(_eat.bind(k))
+			else:
+				b2.pressed.connect(_select.bind(k))
+			row.add_child(b2)
+		panel_list.add_child(row)
+	if not any and tab != "Herramientas":
+		var e := Label.new()
+		e.text = "Aún no tienes nada aquí."
+		e.add_theme_font_size_override("font_size", 20)
+		panel_list.add_child(e)
+
+
+func _fill_recipes(info_only: bool, gear_only: bool = false) -> void:
+	var last_tier := ""
 	for r in RECIPES:
+		if not _recipe_open(r):
+			continue
+		if bool(r.get("gear", false)) != gear_only:
+			continue
+		if gear_only and str(r["tier"]) != last_tier:
+			last_tier = str(r["tier"])
+			var hl := Label.new()
+			hl.text = "— " + last_tier.capitalize() + " —"
+			hl.add_theme_font_size_override("font_size", 20)
+			panel_list.add_child(hl)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var need: Array = []
 		for k in r["need"].keys():
-			need.append("%d %s" % [r["need"][k], NAMES[k].to_lower()])
+			need.append("%d %s" % [r["need"][k], _iname(k).to_lower()])
 		var l := Label.new()
-		var title: String = NAMES[r["id"]] + (" x%d" % r["gives"] if r.has("gives") else "")
+		var title: String = _iname(r["id"]) + (" x%d" % r["gives"] if r.has("gives") else "")
 		l.text = "%s  ←  %s" % [title, ", ".join(need)]
+		if GearDB.is_gear(r["id"]):
+			l.text += "\n" + GearDB.describe(r["id"]) + " · durabilidad %d" % int(GearDB.max_dur(r["id"]))
+		if r.has("req_type"):
+			l.text += "\n(necesitas un %s%s)" % [r["req_type"], " de hierro o mejor" if int(r["req_tier"]) >= 3 else ""]
 		l.custom_minimum_size = Vector2(380, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_font_size_override("font_size", 19)
 		row.add_child(l)
-		var b := Button.new()
-		b.text = "Ya la tienes" if (r.get("tool", false) and tools[r["id"]]) else "Hacer"
-		b.disabled = not _can_craft(r)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 19)
-		b.pressed.connect(_craft.bind(r["id"]))
-		row.add_child(b)
+		if not info_only:
+			var b := Button.new()
+			b.text = "Ya la tienes" if (r.get("tool", false) and tools[r["id"]]) else "Hacer"
+			b.disabled = not _can_craft(r)
+			b.focus_mode = Control.FOCUS_NONE
+			b.add_theme_font_size_override("font_size", 19)
+			b.pressed.connect(_craft.bind(r["id"]))
+			row.add_child(b)
 		panel_list.add_child(row)
 
 
@@ -749,6 +1300,13 @@ func _open_chest(c: Vector3i) -> void:
 		chests[c] = {}
 	chest_cell = c
 	chest_open = true
+	var cid: int = blocks.get_id(c)
+	if cid == BW.FRIDGE:
+		chest_title.text = "Refrigerador · la comida dura 4 veces más"
+	elif cid == BW.FREEZER:
+		chest_title.text = "Congelador · la comida dura 20 veces más"
+	else:
+		chest_title.text = "Cofre rosa"
 	panel_open = true
 	chest_panel.visible = true
 	player.control_enabled = false
@@ -756,10 +1314,108 @@ func _open_chest(c: Vector3i) -> void:
 	_refresh_chest()
 
 
+## Toque sobre un bloque con función (cofre, electrodomésticos, mesa de trabajo...). true si lo usó.
+func _use_block(cell: Vector3i, id: int) -> bool:
+	if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER:
+		_open_chest(cell)
+		return true
+	if id == BW.OVEN:
+		_open_station("horno")
+		return true
+	if id == BW.STOVE:
+		_open_station("estufa")
+		return true
+	if id == BW.PREP:
+		_open_station("mesa_prep")
+		return true
+	return false
+
+
+func _open_station(kind: String) -> void:
+	if level._busy:
+		return
+	station_kind = kind
+	station_open = true
+	panel_open = true
+	station_panel.visible = true
+	player.control_enabled = false
+	level.touch.hide_controls()
+	_refresh_station()
+
+
+func _close_station() -> void:
+	station_open = false
+	panel_open = false
+	station_panel.visible = false
+	player.control_enabled = true
+	level.touch.show_controls()
+	_refresh()
+
+
+func _refresh_station() -> void:
+	if not station_open:
+		return
+	var lv := 0
+	if cooking:
+		lv = cooking.level()
+		station_title.text = "%s — %s" % [Kitchen.STATIONS[station_kind]["title"], cooking.level_name()]
+	else:
+		station_title.text = Kitchen.STATIONS[station_kind]["title"]
+	for c in station_list.get_children():
+		c.queue_free()
+	for r in Kitchen.STATIONS[station_kind]["recipes"]:
+		var need: Array = []
+		var ok := true
+		for k in r["need"].keys():
+			need.append("%d %s" % [r["need"][k], _iname(k).to_lower()])
+			if int(inv.get(k, 0)) < int(r["need"][k]):
+				ok = false
+		var locked: bool = lv < int(r["level"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var l := Label.new()
+		var txt := "%s (+%d hambre)  ←  %s" % [_iname(r["id"]), ItemDB.food(r["id"]), ", ".join(need)]
+		if locked:
+			txt = "%s — requiere %s" % [_iname(r["id"]), str(Kitchen.LEVEL_NAMES[int(r["level"])])]
+		elif cooking and cooking.best_of(r["id"]) > 0:
+			txt += "  · mejor: %d" % cooking.best_of(r["id"])
+		l.text = txt
+		l.custom_minimum_size = Vector2(430, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 19)
+		if locked:
+			l.modulate = Color(0.65, 0.65, 0.65)
+		row.add_child(l)
+		var b := Button.new()
+		b.text = "Bloqueada" if locked else "Cocinar"
+		b.disabled = locked or not ok
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 19)
+		b.pressed.connect(_cook.bind(r["id"]))
+		row.add_child(b)
+		station_list.add_child(row)
+
+
+func _cook(id: String) -> void:
+	if cooking == null or cooking.running:
+		return
+	for r in Kitchen.STATIONS[station_kind]["recipes"]:
+		if r["id"] != id:
+			continue
+		if cooking.level() < int(r["level"]):
+			return
+		for k in r["need"].keys():
+			if int(inv.get(k, 0)) < int(r["need"][k]):
+				return
+		cooking.start(r, station_kind)
+		return
+
+
 func _close_chest() -> void:
 	chest_open = false
 	panel_open = false
 	chest_panel.visible = false
+	chest_panel.theme = invui.theme
 	player.control_enabled = true
 	level.touch.show_controls()
 	_refresh()
@@ -767,6 +1423,10 @@ func _close_chest() -> void:
 
 func _move_item(k: String, amount: int, to_chest: bool) -> void:
 	var store: Dictionary = chests[chest_cell]
+	var cid: int = blocks.get_id(chest_cell)
+	if to_chest and (cid == BW.FRIDGE or cid == BW.FREEZER) and not ItemDB.is_food(k):
+		_toast("Aquí solo cabe comida")
+		return
 	var from: Dictionary = inv if to_chest else store
 	var dest: Dictionary = store if to_chest else inv
 	var n: int = mini(amount, int(from.get(k, 0)))
@@ -784,7 +1444,7 @@ func _chest_row(k: String, qty: int, to_chest: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var l := Label.new()
-	l.text = "%s %d" % [NAMES.get(k, k), qty]
+	l.text = "%s %d" % [_iname(k), qty]
 	l.custom_minimum_size = Vector2(190, 0)
 	l.add_theme_font_size_override("font_size", 19)
 	row.add_child(l)
@@ -808,11 +1468,14 @@ func _refresh_chest() -> void:
 		c.queue_free()
 	var store: Dictionary = chests.get(chest_cell, {})
 	var h1 := Label.new()
-	h1.text = "— Mochila (guardar) —"
+	h1.text = "— Inventario (guardar) —"
 	h1.add_theme_font_size_override("font_size", 20)
 	chest_list.add_child(h1)
 	var any := false
-	for k in NAMES.keys():
+	var only_food: bool = blocks.get_id(chest_cell) == BW.FRIDGE or blocks.get_id(chest_cell) == BW.FREEZER
+	for k in _all_items():
+		if only_food and not ItemDB.is_food(k):
+			continue
 		if int(inv.get(k, 0)) > 0:
 			chest_list.add_child(_chest_row(k, int(inv[k]), true))
 			any = true
@@ -821,11 +1484,11 @@ func _refresh_chest() -> void:
 		e1.text = "(vacía)"
 		chest_list.add_child(e1)
 	var h2 := Label.new()
-	h2.text = "— Cofre (sacar) —"
+	h2.text = "— " + chest_title.text.get_slice(" ·", 0) + " (sacar) —"
 	h2.add_theme_font_size_override("font_size", 20)
 	chest_list.add_child(h2)
 	any = false
-	for k in NAMES.keys():
+	for k in _all_items():
 		if int(store.get(k, 0)) > 0:
 			chest_list.add_child(_chest_row(k, int(store[k]), false))
 			any = true
@@ -855,11 +1518,55 @@ func _page(d: int) -> void:
 
 
 func _select(k: String) -> void:
+	_cancel_ghost()
 	sel = k
 	_refresh()
 
 
 # ---------------------------------------------------------------- interfaz
+func _iname(k: String) -> String:
+	if GearDB.is_gear(k):
+		return GearDB.name_of(k)
+	return NAMES.get(k, ItemDB.item_name(k))
+
+
+func _all_items() -> Array:
+	var out: Array = NAMES.keys()
+	for k in ItemDB.ids():
+		if not (k in out):
+			out.append(k)
+	return out
+
+
+func _recipe_open(r: Dictionary) -> bool:
+	return not r.get("locked", false) or unlocked.has(r["id"])
+
+
+func unlock(id: String) -> void:
+	if not unlocked.has(id):
+		unlocked[id] = true
+		_toast("Receta nueva: " + _iname(id))
+		_refresh()
+
+
+func _eat(k: String) -> void:
+	if hunger == null or int(inv.get(k, 0)) <= 0 or not ItemDB.is_food(k):
+		return
+	if not hunger.eat(float(ItemDB.food(k))):
+		_toast("Ya estás satisfecha")
+		return
+	inv[k] = int(inv[k]) - 1
+	if int(inv[k]) <= 0:
+		inv.erase(k)
+	_toast("Comes: %s (+%d)" % [_iname(k), ItemDB.food(k)])
+	_refresh()
+
+
+func _set_tab(t: String) -> void:
+	tab = t
+	_refresh()
+
+
 func _lbl(size: int) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size)
@@ -913,15 +1620,14 @@ func _build_hud() -> void:
 	toast_label.modulate.a = 0.0
 	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(toast_label)
-	hotbar = HBoxContainer.new()
-	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hotbar.offset_top = -64
-	hotbar.offset_bottom = -12
-	hotbar.add_theme_constant_override("separation", 6)
-	hud.add_child(hotbar)
-	hud.add_child(_top_button("Mochila", -310, -170, _toggle_panel))
+	invui = InvUI.new()
+	invui.name = "InventoryUI"
+	add_child(invui)
+	invui.setup(self)
+	hotbar = invui.build_hotbar(hud)
+	bag_btn = _top_button("Inventario", -340, -170, _toggle_panel)
+	bag_btn.theme = invui.theme
+	hud.add_child(bag_btn)
 	candy_btn = _top_button("Candy: Ven", -640, -460, _toggle_candy)
 	hud.add_child(candy_btn)
 	view_btn = _top_button("Vista: 3ª", -810, -650, _toggle_view)
@@ -929,24 +1635,37 @@ func _build_hud() -> void:
 	reach_btn = _top_button("Alcance 4.5", -1000, -820, _cycle_reach)
 	reach_btn.visible = false
 	hud.add_child(reach_btn)
-	exit_btn = _top_button("Salir", -450, -330, _exit_underground)
+	exit_btn = _top_button("Salir", -450, -350, _exit_underground)
 	exit_btn.visible = false
 	hud.add_child(exit_btn)
 	panel = PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -330
 	panel.offset_right = 330
-	panel.offset_top = -230
-	panel.offset_bottom = 230
+	panel.offset_top = -260
+	panel.offset_bottom = 260
 	panel.visible = false
+	panel.theme = invui.theme
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	var title := Label.new()
-	title.text = "Mochila · Fabricar"
-	title.add_theme_font_size_override("font_size", 28)
-	box.add_child(title)
+	panel_title = Label.new()
+	panel_title.text = "Inventario"
+	panel_title.add_theme_font_size_override("font_size", 28)
+	box.add_child(panel_title)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.add_theme_constant_override("v_separation", 4)
+	for t in ["Inventario", "Equipo"] + ItemDB.CATS:
+		var tb := Button.new()
+		tb.text = t
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.add_theme_font_size_override("font_size", 18)
+		tb.pressed.connect(_set_tab.bind(t))
+		tabs.add_child(tb)
+		tab_btns[t] = tb
+	box.add_child(tabs)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 330)
+	scroll.custom_minimum_size = Vector2(0, 300)
 	panel_list = VBoxContainer.new()
 	panel_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(panel_list)
@@ -986,6 +1705,71 @@ func _build_hud() -> void:
 	cbox.add_child(cclose)
 	chest_panel.add_child(cbox)
 	hud.add_child(chest_panel)
+	station_panel = PanelContainer.new()
+	station_panel.set_anchors_preset(Control.PRESET_CENTER)
+	station_panel.offset_left = -330
+	station_panel.offset_right = 330
+	station_panel.offset_top = -250
+	station_panel.offset_bottom = 250
+	station_panel.visible = false
+	var sbox := VBoxContainer.new()
+	sbox.add_theme_constant_override("separation", 10)
+	station_title = Label.new()
+	station_title.add_theme_font_size_override("font_size", 28)
+	sbox.add_child(station_title)
+	var sscroll := ScrollContainer.new()
+	sscroll.custom_minimum_size = Vector2(0, 360)
+	station_list = VBoxContainer.new()
+	station_list.add_theme_constant_override("separation", 8)
+	sscroll.add_child(station_list)
+	sbox.add_child(sscroll)
+	var sclose := Button.new()
+	sclose.text = "Cerrar"
+	sclose.focus_mode = Control.FOCUS_NONE
+	sclose.add_theme_font_size_override("font_size", 22)
+	sclose.pressed.connect(_close_station)
+	sbox.add_child(sclose)
+	station_panel.add_child(sbox)
+	hud.add_child(station_panel)
+	prog_bar = ProgressBar.new()
+	prog_bar.custom_minimum_size = Vector2(96, 14)
+	prog_bar.size = Vector2(96, 14)
+	prog_bar.min_value = 0.0
+	prog_bar.max_value = 1.0
+	prog_bar.show_percentage = false
+	prog_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prog_bar.visible = false
+	hud.add_child(prog_bar)
+	cancel_btn = Button.new()
+	cancel_btn.text = "✕ Cancelar"
+	cancel_btn.focus_mode = Control.FOCUS_NONE
+	cancel_btn.add_theme_font_size_override("font_size", 24)
+	cancel_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	cancel_btn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	cancel_btn.offset_top = -150
+	cancel_btn.offset_bottom = -90
+	cancel_btn.visible = false
+	cancel_btn.pressed.connect(_cancel_ghost)
+	hud.add_child(cancel_btn)
+	eat_btn = Button.new()
+	eat_btn.text = "Comer"
+	eat_btn.focus_mode = Control.FOCUS_NONE
+	eat_btn.add_theme_font_size_override("font_size", 24)
+	eat_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	eat_btn.offset_left = 24
+	eat_btn.offset_right = 260
+	eat_btn.offset_top = -140
+	eat_btn.offset_bottom = -80
+	eat_btn.visible = false
+	eat_btn.pressed.connect(func(): _eat(sel))
+	hud.add_child(eat_btn)
+	quick_btn = Button.new()
+	quick_btn.text = "Colocar: con previa"
+	quick_btn.focus_mode = Control.FOCUS_NONE
+	quick_btn.add_theme_font_size_override("font_size", 20)
+	quick_btn.position = Vector2(24, 164)
+	quick_btn.pressed.connect(_toggle_quick)
+	hud.add_child(quick_btn)
 
 
 func _toast(text: String) -> void:

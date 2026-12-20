@@ -578,14 +578,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 			caps.add(LP.sphere(0.2 * s, 9, 4), LP.xf(base + o + Vector3(0, 0.32 * s, 0), Vector3.ZERO, Vector3(1, 0.55, 1)), col)
 	parent.add_child(LP.mesh_instance(stems.build(), LP.vmat(0.9)))
 	parent.add_child(LP.mesh_instance(caps.build(), _vcolor_emissive()))
-	# --- montañas lejanas
-	var mt := LP.Builder.new(true)
-	for k in 18:
-		var a := float(k) / 18.0 * TAU
-		var r := rng.randf_range(100.0, 125.0)
-		var h := rng.randf_range(28.0, 55.0)
-		mt.add(LP.cone(rng.randf_range(18.0, 30.0), h, 6), LP.xf(Vector3(cos(a) * r, h * 0.5 - 4.0, sin(a) * r), Vector3(0, rng.randf() * 60.0, 0)), Color(0.42, 0.40, 0.66).lerp(Color(0.62, 0.50, 0.72), rng.randf()))
-	parent.add_child(LP.mesh_instance(mt.build(), LP.vmat(1.0)))
+	# (las montañas decorativas moradas se quitaron: ahora el mundo tiene montañas reales por chunks)
 	parent.add_child(LP.mesh_instance(b.build(), LP.vmat(0.9, 0.1)))
 	parent.add_child(LP.mesh_instance(em.build(), _vcolor_emissive()))
 	return out

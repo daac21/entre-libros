@@ -5,6 +5,8 @@ extends Node3D
 
 const Atlas := preload("res://scripts/world3d/block_atlas.gd")
 const WorldGen := preload("res://scripts/world3d/world_gen.gd")
+const Species := preload("res://scripts/world3d/tree_species.gd")
+const ItemDB := preload("res://scripts/world3d/item_db.gd")
 const CabinBuilder := preload("res://scripts/world3d/cabin_builder.gd")
 
 signal drop_requested(kind: String, pos: Vector3)
@@ -23,9 +25,21 @@ const CHEST := 10
 const FLOWER := 11
 const PATH := 12
 const BRIDGE := 13
+const TABLE := 14
+const DOOR := 15
+const BAMBOO := 16
+const PLANT := 17
+const FARM := 18
+const CROP := 19
+const FRIDGE := 20
+const FREEZER := 21
+const OVEN := 22
+const STOVE := 23
+const PREP := 24
+const FARM_H := 0.9
 
 # ¿tapa las caras vecinas?
-const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false]
+const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false]
 const CS := 16
 const AO_LV := [0.5, 0.7, 0.86, 1.0]
 const FN := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
@@ -38,7 +52,21 @@ const TINTS := [
 	Color(0.30, 0.62, 0.28), Color(0.36, 0.72, 0.30), Color(0.46, 0.82, 0.34), Color(0.58, 0.90, 0.42),
 	Color(0.80, 0.40, 0.58), Color(0.92, 0.52, 0.66), Color(0.98, 0.66, 0.74), Color(1.0, 0.80, 0.82),
 	Color(0.12, 0.42, 0.33), Color(0.18, 0.52, 0.38), Color(0.26, 0.63, 0.43), Color(0.38, 0.74, 0.50),
+	Color(0.62, 0.80, 0.36), Color(0.70, 0.86, 0.40), Color(0.78, 0.90, 0.46), Color(0.86, 0.93, 0.55),
+	Color(0.10, 0.45, 0.18), Color(0.14, 0.55, 0.20), Color(0.20, 0.65, 0.24), Color(0.30, 0.74, 0.30),
+	Color(0.34, 0.66, 0.22), Color(0.42, 0.74, 0.26), Color(0.52, 0.82, 0.30), Color(0.62, 0.88, 0.36),
+	Color(0.48, 0.58, 0.22), Color(0.56, 0.66, 0.26), Color(0.64, 0.72, 0.30), Color(0.72, 0.78, 0.36),
+	Color(0.08, 0.26, 0.16), Color(0.10, 0.32, 0.18), Color(0.14, 0.38, 0.20), Color(0.18, 0.44, 0.24),
+	Color(0.45, 0.30, 0.85), Color(0.30, 0.55, 0.95), Color(0.25, 0.85, 0.90), Color(0.75, 0.40, 0.95),
+	Color(0.20, 0.48, 0.30), Color(0.26, 0.56, 0.34), Color(0.32, 0.64, 0.38), Color(0.40, 0.70, 0.44),
 ]
+# tinte del tronco según especie (param): roble, abedul, oscuro, jungla, acacia, palmera, manglar, fantasía, ancestral
+const LOG_TINTS := [
+	Color(1, 1, 1), Color(1, 1, 1), Color(0.55, 0.46, 0.44), Color(0.82, 0.88, 0.72), Color(0.88, 0.82, 0.76),
+	Color(1.0, 0.92, 0.75), Color(0.72, 0.64, 0.52), Color(0.82, 0.70, 1.0), Color(0.78, 0.74, 0.68),
+]
+var bamboo_roots := {}
+var _bam_t := 8.0
 
 var terrain: Node3D
 var player: Node3D
@@ -136,6 +164,8 @@ func set_block(p: Vector3i, id: int, param: int = 0, rebuild: bool = true) -> vo
 	chunk_blocks[ck][p] = true
 	if id == TORCH:
 		torches[p] = true
+	if id == BAMBOO and get_id(p + Vector3i(0, -1, 0)) != BAMBOO:
+		bamboo_roots[p] = true
 	_mark(p)
 	if rebuild:
 		flush()
@@ -176,6 +206,8 @@ func _decay(tid: int) -> void:
 				_emit_drop("vara", Vector3(lp) + Vector3(0.5, 0.5, 0.5))
 			elif r < 0.10:
 				_emit_drop("semilla", Vector3(lp) + Vector3(0.5, 0.5, 0.5))
+			elif r < 0.16:
+				_emit_drop("manzana", Vector3(lp) + Vector3(0.5, 0.5, 0.5))
 	trees[tid]["leaves"] = []
 
 
@@ -192,8 +224,10 @@ func flush() -> void:
 
 func cat_of(id: int) -> String:
 	match id:
-		LEAVES, TORCH, FLOWER:
+		LEAVES, TORCH, FLOWER, BAMBOO, PLANT, CROP:
 			return "hoja"
+		FARM:
+			return "tierra"
 		STONE, PATH:
 			return "piedra"
 		DIRT:
@@ -215,7 +249,9 @@ func drop_of(id: int) -> String:
 			return "ventana"
 		TORCH:
 			return "antorcha"
-		DIRT:
+		FRIDGE, FREEZER, OVEN, STOVE, PREP:
+			return "piedra"
+		DIRT, FARM:
 			return "tierra"
 		CHEST:
 			return "cofre"
@@ -225,6 +261,22 @@ func drop_of(id: int) -> String:
 			return "camino"
 		BRIDGE:
 			return "puente"
+		TABLE:
+			return "mesa"
+		DOOR:
+			return "puerta"
+		BAMBOO:
+			return "bambu"
+		FRIDGE:
+			return "refrigerador"
+		FREEZER:
+			return "congelador"
+		OVEN:
+			return "horno"
+		STOVE:
+			return "estufa"
+		PREP:
+			return "mesa_prep"
 		LEAVES:
 			var r := _rng.randf()
 			if r < 0.4:
@@ -300,6 +352,12 @@ func gen_chunk(key: Vector2i) -> void:
 		return
 	gen_done[key] = true
 	_gen_flowers(key)
+	_gen_trees(key)
+	_gen_plants(key)
+	_gen_bamboo(key)
+
+
+func _gen_trees(key: Vector2i) -> void:
 	var CHs: int = terrain.CH
 	var i0 := key.x * CHs
 	var j0 := key.y * CHs
@@ -315,18 +373,23 @@ func gen_chunk(key: Vector2i) -> void:
 			count = 1
 		WorldGen.MONTANA:
 			count = 2
-	if count == 0:
+		WorldGen.ARENA:
+			count = 1
+	var extra := 0 if WorldGen.biome(cxw, czw) == WorldGen.MONTANA else 2   # intentos extra: manglares en las orillas
+	if count + extra == 0:
 		return
 	generating = true
-	for n in count:
+	for n in count + extra:
 		var wx := i0 + rng.randi_range(0, CHs - 1) - 42
 		var wz := j0 + rng.randi_range(0, CHs - 1) - 42
 		var kr := rng.randf()
 		var sc := rng.randf_range(0.85, 1.5)
+		var kr2 := rng.randf()
 		if maxi(absi(wx), absi(wz)) < 46:
 			continue
 		var bio := WorldGen.biome(float(wx) + 0.5, float(wz) + 0.5)
-		if bio == WorldGen.ARENA:
+		var only_mangrove := n >= count
+		if only_mangrove and (bio == WorldGen.ARENA or bio == WorldGen.MONTANA):
 			continue
 		var t0: int = terrain.column_top(wx, wz)
 		var t1: int = terrain.column_top(wx + 1, wz)
@@ -336,15 +399,67 @@ func gen_chunk(key: Vector2i) -> void:
 			continue
 		if t0 < 1:
 			continue
+		var fx := float(wx) + 0.5
+		var fz := float(wz) + 0.5
+		var tmp := WorldGen.temp(fx, fz)
+		var wet := WorldGen.moist(fx, fz)
+		var shore := WorldGen.river(fx, fz) > 0.04 and t0 <= 3 and bio != WorldGen.MONTANA
 		var kind := 1
-		if bio == WorldGen.MONTANA:
+		if only_mangrove:
+			if not shore:
+				continue
+			kind = Species.MANGROVE
+		elif shore and kr2 < 0.7:
+			kind = Species.MANGROVE
+		elif bio == WorldGen.MONTANA:
 			if t0 > 15:
 				continue
-			kind = 0
+			kind = 0 if kr < 0.8 else Species.DARK
+		elif bio == WorldGen.ARENA:
+			if t0 > 4:
+				continue
+			kind = Species.PALM
 		elif bio == WorldGen.BOSQUE:
-			kind = 0 if kr < 0.35 else (1 if kr < 0.8 else 2)
+			if kr2 < 0.012:
+				kind = Species.ANCIENT
+			elif wet > 0.35 and tmp > 0.05 and kr < 0.75:
+				kind = Species.JUNGLE
+			elif wet > 0.2 and kr2 < 0.06:
+				kind = Species.FANTASY
+			elif tmp < -0.2:
+				kind = 0 if kr < 0.6 else Species.DARK
+			else:
+				if kr < 0.2:
+					kind = 0
+				elif kr < 0.4:
+					kind = 1
+				elif kr < 0.58:
+					kind = Species.OAK_MED
+				elif kr < 0.72:
+					kind = Species.BIRCH
+				elif kr < 0.82:
+					kind = Species.DARK
+				elif kr < 0.88:
+					kind = Species.OAK_GIANT
+				elif kr < 0.94:
+					kind = 2
+				else:
+					kind = Species.OAK_SMALL
 		else:
-			kind = 1 if kr < 0.8 else 2
+			if tmp > 0.1 and kr < 0.7:
+				kind = Species.ACACIA
+			elif kr < 0.28:
+				kind = Species.OAK_SMALL
+			elif kr < 0.5:
+				kind = Species.OAK_MED
+			elif kr < 0.68:
+				kind = Species.BIRCH
+			elif kr < 0.8:
+				kind = 1
+			elif kr < 0.9:
+				kind = 2
+			else:
+				kind = Species.OAK_SMALL
 		spawn_tree(wx, t0 - 1, wz, kind, sc, false)
 	generating = false
 	flush()
@@ -355,7 +470,9 @@ func spawn_tree(bx: int, by: int, bz: int, kind: int, sc: float, rebuild: bool =
 	rng.seed = bx * 7919 + bz * 104729 + by * 13
 	var id := trees.size()
 	trees.append({"logs": 0, "leaves": []})
-	if kind == 0:
+	if kind >= 3:
+		Species.build(self, id, bx, by, bz, kind, sc, rng)
+	elif kind == 0:
 		_pine(id, bx, by, bz, sc, rng)
 	else:
 		_round(id, bx, by, bz, sc, rng, kind == 2)
@@ -363,14 +480,14 @@ func spawn_tree(bx: int, by: int, bz: int, kind: int, sc: float, rebuild: bool =
 		flush()
 
 
-func _tlog(id: int, p: Vector3i) -> void:
+func _tlog(id: int, p: Vector3i, param: int = 0) -> void:
 	if get_id(p) == LOG:
 		return
 	if generating:
-		base[p] = LOG
+		base[p] = make(LOG, param)
 		if pending_rem.has(p) or blocks.has(p):
 			return
-	set_block(p, LOG, 0, false)
+	set_block(p, LOG, param, false)
 	tree_of[p] = id
 	trees[id]["logs"] += 1
 
@@ -563,6 +680,18 @@ func _emit_block(p: Vector3i) -> void:
 			_emit_flower(p, param)
 		BRIDGE:
 			_emit_slab(p)
+		DOOR:
+			_emit_door(p, param)
+		BAMBOO:
+			_emit_bamboo(p, param)
+		PLANT:
+			_emit_plant(p, param)
+		FARM:
+			_emit_farm(p, param)
+		FRIDGE, FREEZER, OVEN, STOVE, PREP:
+			_emit_appliance(p, id, param)
+		CROP:
+			_emit_crop(p, param)
 		_:
 			_emit_cube(p, id, param)
 
@@ -573,7 +702,9 @@ func _emit_cube(p: Vector3i, id: int, param: int) -> void:
 	var col: Array = _col_l if id == LEAVES else _col_s
 	var tint := Color.WHITE
 	if id == LEAVES:
-		tint = TINTS[param]
+		tint = TINTS[mini(param, TINTS.size() - 1)]
+	elif id == LOG:
+		tint = LOG_TINTS[mini(param, LOG_TINTS.size() - 1)]
 	var j := _jit(p, 0.10 if id == LEAVES else 0.04)
 	var o := Vector3(p)
 	for f in 6:
@@ -581,7 +712,7 @@ func _emit_cube(p: Vector3i, id: int, param: int) -> void:
 		var nid := get_id(p + n)
 		if OCC[nid] or (id == GLASS and nid == GLASS):
 			continue
-		var tile := _tile_for(id, f)
+		var tile := _tile_for(id, f, param)
 		var u: Vector3i = FU[f]
 		var v: Vector3i = FV[f]
 		var ps := []
@@ -605,9 +736,11 @@ func _emit_cube(p: Vector3i, id: int, param: int) -> void:
 			_has_s = true
 
 
-func _tile_for(id: int, f: int) -> int:
+func _tile_for(id: int, f: int, param: int = 0) -> int:
 	match id:
 		LOG:
+			if f < 4 and param == 1:
+				return Atlas.BIRCH_SIDE
 			return Atlas.LOG_TOP if f >= 4 else Atlas.LOG_SIDE
 		LEAVES:
 			return Atlas.LEAVES
@@ -625,6 +758,8 @@ func _tile_for(id: int, f: int) -> int:
 			return Atlas.CHEST_TOP if f >= 4 else Atlas.CHEST_SIDE
 		PATH:
 			return Atlas.COBBLE
+		TABLE:
+			return Atlas.TABLE_TOP if f >= 4 else Atlas.TABLE_SIDE
 	return Atlas.PLANK
 
 
@@ -684,6 +819,431 @@ func _emit_flower(p: Vector3i, param: int) -> void:
 		var a: Vector3 = d * hw
 		var n := Vector3(-d.z, 0, d.x)
 		Atlas.quad(_st_c, [o - a, o + a, o + a + Vector3(0, ht, 0), o - a + Vector3(0, ht, 0)], n, uv, [cw, cw, cw, cw], false, _col_l)
+
+
+## Bambú: tallo fino (param = etapa 0 brote · 1 joven · 2 maduro). Cada columna se desplaza un poco para que el bosquecillo se vea natural.
+func _emit_bamboo(p: Vector3i, param: int) -> void:
+	var st := clampi(param & 3, 0, 2)
+	var hsh := ((p.x * 73856093) ^ (p.z * 19349663)) & 255
+	var ox := (float(hsh & 15) / 15.0 - 0.5) * 0.5
+	var oz := (float((hsh >> 4) & 15) / 15.0 - 0.5) * 0.5
+	var w: float = [0.07, 0.10, 0.13][st]
+	var hgt := 0.55 if st == 0 else 1.0
+	var cx := 0.5 + ox
+	var cz := 0.5 + oz
+	var tint := Color(1.0, 1.0, 1.0) if st == 2 else Color(0.85, 1.0, 0.7)
+	_emit_boxc(p, Vector3(cx - w, 0.0, cz - w), Vector3(cx + w, hgt, cz + w), Atlas.BAMBOO, tint)
+	if st >= 1 and get_id(p + Vector3i(0, 1, 0)) != BAMBOO:
+		var lt := Color(0.55, 0.85, 0.32)
+		_emit_boxc(p, Vector3(cx - 0.42, hgt - 0.3, cz - 0.05), Vector3(cx + 0.42, hgt - 0.24, cz + 0.05), Atlas.LEAVES, lt)
+		_emit_boxc(p, Vector3(cx - 0.05, hgt - 0.3, cz - 0.42), Vector3(cx + 0.05, hgt - 0.24, cz + 0.42), Atlas.LEAVES, lt)
+		_emit_boxc(p, Vector3(cx - 0.3, hgt - 0.05, cz - 0.04), Vector3(cx + 0.3, hgt + 0.01, cz + 0.04), Atlas.LEAVES, lt)
+
+
+## Caja para plantas: va a la malla con recorte y a la colisión sin bloqueo (capa 8).
+func _emit_boxc(p: Vector3i, lo: Vector3, hi: Vector3, tile: int, tint: Color) -> void:
+	_has_c = true
+	var o := Vector3(p)
+	var ctr := (lo + hi) * 0.5
+	var hf := (hi - lo) * 0.5
+	var j := _jit(p, 0.05)
+	for f in 6:
+		var n: Vector3i = FN[f]
+		var u: Vector3i = FU[f]
+		var v: Vector3i = FV[f]
+		var ps := []
+		var uvs := []
+		var cs := []
+		var sh := 1.0 if f == 4 else (0.7 if f == 5 else 0.88)
+		for k in 4:
+			var su: int = SU[k]
+			var sv: int = SV[k]
+			ps.append(o + ctr + Vector3(n) * hf + Vector3(u) * float(su) * hf + Vector3(v) * float(sv) * hf)
+			uvs.append(Atlas.uv(tile, float(su + 1) * 0.5, 1.0 - float(sv + 1) * 0.5))
+			cs.append(Color(tint.r * sh * j, tint.g * sh * j, tint.b * sh * j, 1.0))
+		Atlas.quad(_st_c, ps, Vector3(n), uvs, cs, false, _col_l)
+
+
+## Electrodomésticos: caja con la cara delantera según param (0 +Z · 1 -Z · 2 +X · 3 -X).
+func _emit_appliance(p: Vector3i, id: int, param: int) -> void:
+	var front: int = [2, 3, 0, 1][param & 3]
+	var lo := Vector3(0.08, 0.0, 0.08)
+	var hi := Vector3(0.92, 1.0, 0.92)
+	var ft := Atlas.METAL
+	var top := Atlas.METAL
+	var side := Atlas.METAL
+	match id:
+		FRIDGE:
+			ft = Atlas.FRIDGE_FRONT
+		FREEZER:
+			lo = Vector3(0.04, 0.0, 0.1)
+			hi = Vector3(0.96, 0.72, 0.9)
+			ft = Atlas.FREEZER_FRONT
+			top = Atlas.FREEZER_TOP
+		OVEN:
+			lo = Vector3(0.04, 0.0, 0.04)
+			hi = Vector3(0.96, 0.95, 0.96)
+			ft = Atlas.OVEN_FRONT
+		STOVE:
+			lo = Vector3(0.04, 0.0, 0.04)
+			hi = Vector3(0.96, 0.9, 0.96)
+			ft = Atlas.OVEN_FRONT
+			top = Atlas.STOVE_TOP
+		PREP:
+			lo = Vector3(0.0, 0.0, 0.04)
+			hi = Vector3(1.0, 0.9, 0.96)
+			ft = Atlas.PLANK
+			top = Atlas.PREP_TOP
+			side = Atlas.PLANK
+	var tiles := [side, side, side, side, top, side]
+	tiles[front] = ft
+	_emit_box_t(p, lo, hi, tiles)
+
+
+func _emit_box_t(p: Vector3i, lo: Vector3, hi: Vector3, tiles: Array) -> void:
+	_has_s = true
+	var o := Vector3(p)
+	var ctr := (lo + hi) * 0.5
+	var hf := (hi - lo) * 0.5
+	var j := _jit(p, 0.03)
+	for f in 6:
+		var n: Vector3i = FN[f]
+		var u: Vector3i = FU[f]
+		var v: Vector3i = FV[f]
+		var ps := []
+		var uvs := []
+		var cs := []
+		var sh := 1.0 if f == 4 else (0.7 if f == 5 else 0.88)
+		var tile: int = tiles[f]
+		for k in 4:
+			var su: int = SU[k]
+			var sv: int = SV[k]
+			ps.append(o + ctr + Vector3(n) * hf + Vector3(u) * float(su) * hf + Vector3(v) * float(sv) * hf)
+			uvs.append(Atlas.uv(tile, float(su + 1) * 0.5, 1.0 - float(sv + 1) * 0.5))
+			cs.append(Color(sh * j, sh * j, sh * j, 1.0))
+		Atlas.quad(_st_s, ps, Vector3(n), uvs, cs, false, _col_s)
+
+
+## Bancal arado: losa de 0.9 de alto. param bit0 = regado (más oscuro).
+func _emit_farm(p: Vector3i, param: int) -> void:
+	_has_s = true
+	var o := Vector3(p)
+	var hf := Vector3(0.5, FARM_H * 0.5, 0.5)
+	var ctr := Vector3(0.5, FARM_H * 0.5, 0.5)
+	var j := _jit(p, 0.04)
+	var top_tile := Atlas.FARM_WET if (param & 1) != 0 else Atlas.FARM_DRY
+	for f in 5:
+		var n: Vector3i = FN[f]
+		var u: Vector3i = FU[f]
+		var v: Vector3i = FV[f]
+		var ps := []
+		var uvs := []
+		var cs := []
+		var sh := 1.0 if f == 4 else 0.82
+		var tile := top_tile if f == 4 else Atlas.DIRT
+		for k in 4:
+			var su: int = SU[k]
+			var sv: int = SV[k]
+			ps.append(o + ctr + Vector3(n) * hf + Vector3(u) * float(su) * hf + Vector3(v) * float(sv) * hf)
+			uvs.append(Atlas.uv(tile, float(su + 1) * 0.5, 1.0 - float(sv + 1) * 0.5))
+			cs.append(Color(sh * j, sh * j, sh * j, 1.0))
+		Atlas.quad(_st_s, ps, Vector3(n), uvs, cs, false, _col_s)
+
+
+## Cultivo: param bits 0-3 = cultivo · 4-6 = etapa (0-4) · 7 = fertilizado.
+func _emit_crop(p: Vector3i, param: int) -> void:
+	var stage := clampi((param >> 4) & 7, 0, 4)
+	var crop: String = ItemDB.CROP_IDS[mini(param & 15, ItemDB.CROP_IDS.size() - 1)]
+	var info: Array = ItemDB.CROPS[crop]
+	var ht: float = float(info[4]) * float([0.25, 0.45, 0.7, 0.95, 1.0][stage])
+	var leaf: Color = info[6]
+	var tiles := [Atlas.CROP_0, Atlas.CROP_1, Atlas.CROP_2, Atlas.CROP_3, Atlas.CROP_3]
+	var y0 := -(1.0 - FARM_H)
+	for sp in [[0.5, 0.5, 0.42], [0.26, 0.28, 0.27], [0.74, 0.72, 0.27]]:
+		var cx: float = sp[0]
+		var cz: float = sp[1]
+		var hw: float = sp[2]
+		_emit_cross(p, int(tiles[stage]), cx, cz, hw, ht, leaf, false, y0)
+		if stage == 3:
+			_emit_cross(p, Atlas.CROP_FLOWER, cx, cz, hw, ht, Color(1.0, 1.0, 0.9), false, y0, 0.012)
+			_emit_cross(p, Atlas.CROP_FLOWER, cx, cz, hw, ht, Color(1.0, 1.0, 0.9), false, y0, -0.012)
+		elif stage == 4:
+			var fc: Color = info[3]
+			_emit_cross(p, Atlas.CROP_FRUIT, cx, cz, hw, ht, fc, false, y0, 0.012)
+			_emit_cross(p, Atlas.CROP_FRUIT, cx, cz, hw, ht, fc, false, y0, -0.012)
+
+
+## Plantas del suelo. param: 0 pasto · 1 helecho · 2 arbusto · 3 musgo · 4 hongo · 5 cactus · 6 planta tropical · 7 flor mágica · 8 arbusto de bayas · 9 planta luminosa
+func _emit_plant(p: Vector3i, param: int) -> void:
+	var hsh := ((p.x * 73856093) ^ (p.z * 19349663)) & 255
+	var ox := (float(hsh & 15) / 15.0 - 0.5) * 0.4
+	var oz := (float((hsh >> 4) & 15) / 15.0 - 0.5) * 0.4
+	var j := 0.88 + 0.2 * float(hsh) / 255.0
+	var cx := 0.5 + ox
+	var cz := 0.5 + oz
+	var jc := Color(j, j, j)
+	match param:
+		0:
+			_emit_cross(p, Atlas.GRASS_TUFT, cx, cz, 0.46, 0.66, jc, false)
+		1:
+			_emit_cross(p, Atlas.FERN, cx, cz, 0.52, 0.86, jc, false)
+		2:
+			_emit_boxc(p, Vector3(cx - 0.38, 0.0, cz - 0.38), Vector3(cx + 0.38, 0.7, cz + 0.38), Atlas.LEAVES, Color(0.34 * j, 0.66 * j, 0.30 * j))
+		3:
+			_emit_boxc(p, Vector3(0.08, 0.0, 0.08), Vector3(0.92, 0.07, 0.92), Atlas.MOSS, jc)
+		4:
+			_emit_boxc(p, Vector3(cx - 0.05, 0.0, cz - 0.05), Vector3(cx + 0.05, 0.28, cz + 0.05), Atlas.BIRCH_SIDE, Color(0.95, 0.9, 0.8))
+			_emit_boxc(p, Vector3(cx - 0.2, 0.26, cz - 0.2), Vector3(cx + 0.2, 0.38, cz + 0.2), Atlas.MUSH, jc)
+			_emit_boxc(p, Vector3(cx + 0.22, 0.0, cz + 0.18), Vector3(cx + 0.28, 0.16, cz + 0.24), Atlas.BIRCH_SIDE, Color(0.95, 0.9, 0.8))
+			_emit_boxc(p, Vector3(cx + 0.15, 0.15, cz + 0.11), Vector3(cx + 0.35, 0.22, cz + 0.31), Atlas.MUSH, jc)
+		5:
+			_emit_box(p, Vector3(0.32, 0.0, 0.32), Vector3(0.68, 1.0, 0.68), Atlas.CACTUS)
+			_emit_box(p, Vector3(0.68, 0.45, 0.42), Vector3(0.9, 0.58, 0.58), Atlas.CACTUS)
+			_emit_box(p, Vector3(0.8, 0.45, 0.42), Vector3(0.9, 0.82, 0.58), Atlas.CACTUS)
+		6:
+			_emit_cross(p, Atlas.TROPICAL, cx, cz, 0.56, 1.05, jc, false)
+		7:
+			_emit_cross(p, Atlas.MAGIC_FLOWER, cx, cz, 0.42, 0.84, Color.WHITE, true)
+		8:
+			_emit_boxc(p, Vector3(cx - 0.38, 0.0, cz - 0.38), Vector3(cx + 0.38, 0.7, cz + 0.38), Atlas.BERRY, jc)
+		9:
+			_emit_cross(p, Atlas.LUMI, cx, cz, 0.45, 0.8, Color.WHITE, true)
+
+
+## Dos planos cruzados (hierba, helechos...). glow = material sin sombreado (brilla de noche).
+func _emit_cross(p: Vector3i, tile: int, cx: float, cz: float, hw: float, ht: float, tint: Color, glow: bool, y0: float = 0.0, noff: float = 0.0) -> void:
+	var st: SurfaceTool = _st_t if glow else _st_c
+	if glow:
+		_has_t = true
+	else:
+		_has_c = true
+	var o := Vector3(p) + Vector3(cx, y0, cz)
+	var cw := Color(tint.r, tint.g, tint.b, 1.0)
+	var uv := [Atlas.uv(tile, 0, 1), Atlas.uv(tile, 1, 1), Atlas.uv(tile, 1, 0), Atlas.uv(tile, 0, 0)]
+	for d in [Vector3(1, 0, 1).normalized(), Vector3(1, 0, -1).normalized()]:
+		var a: Vector3 = d * hw
+		var n := Vector3(-d.z, 0, d.x)
+		var sh := n * noff
+		Atlas.quad(st, [o - a + sh, o + a + sh, o + a + sh + Vector3(0, ht, 0), o - a + sh + Vector3(0, ht, 0)], n, uv, [cw, cw, cw, cw], false, _col_l)
+
+
+func plant_drop(param: int) -> String:
+	var r := _rng.randf()
+	if (param == 0 or param == 1 or param == 6) and _rng.randf() < 0.12:
+		return "semilla_" + str(ItemDB.CROP_IDS[_rng.randi() % ItemDB.CROP_IDS.size()])
+	match param:
+		0:
+			return "fibra" if r < 0.55 else ""
+		1:
+			return "fibra" if r < 0.7 else ""
+		2:
+			return "vara" if r < 0.4 else ("fibra" if r < 0.8 else "")
+		3:
+			return "musgo"
+		4:
+			return "hongo"
+		5:
+			return "cactus"
+		6:
+			return "fibra" if r < 0.8 else ""
+		7:
+			return "flor_magica"
+		8:
+			return "bayas"
+		9:
+			return "planta_luminosa"
+	return ""
+
+
+## Plantas silvestres (hierba, helechos, hongos, cactus, bayas...). Se generan después de los árboles.
+func _gen_plants(key: Vector2i) -> void:
+	var CHs: int = terrain.CH
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (key.x * 60013) ^ (key.y * 33911) ^ 4242
+	generating = true
+	for n in 20:
+		var wx := key.x * CHs + rng.randi_range(0, CHs - 1) - 42
+		var wz := key.y * CHs + rng.randi_range(0, CHs - 1) - 42
+		var roll := rng.randf()
+		var m := maxi(absi(wx), absi(wz))
+		var sp := -1
+		if m < 46:
+			if Vector2(wx, wz).length() < 13.0 or m > 28:
+				continue
+			if CabinBuilder.lake_dist(float(wx), float(wz)) < 1.6:
+				continue
+			if wz > -3 and wz < 40 and absf(float(wx) - CabinBuilder.path_x(float(wz))) < 4.0:
+				continue
+			sp = 0 if roll < 0.7 else (1 if roll < 0.85 else (2 if roll < 0.95 else 8))
+		else:
+			var fx := float(wx) + 0.5
+			var fz := float(wz) + 0.5
+			var bio := WorldGen.biome(fx, fz)
+			var tmp := WorldGen.temp(fx, fz)
+			var wet := WorldGen.moist(fx, fz)
+			if bio == WorldGen.PRADERA:
+				sp = 0 if roll < 0.55 else (1 if roll < 0.64 else (2 if roll < 0.76 else (8 if roll < 0.82 else -1)))
+			elif bio == WorldGen.BOSQUE:
+				if tmp > 0.05 and wet > 0.35:
+					sp = 6 if roll < 0.35 else (1 if roll < 0.58 else (9 if roll < 0.66 else (4 if roll < 0.76 else (0 if roll < 0.9 else (7 if roll < 0.92 else -1)))))
+				else:
+					sp = 1 if roll < 0.28 else (0 if roll < 0.5 else (4 if roll < 0.62 else (3 if roll < 0.74 else (2 if roll < 0.82 else (8 if roll < 0.88 else (9 if roll < 0.9 else (7 if roll < 0.915 else -1)))))))
+			elif bio == WorldGen.ARENA:
+				sp = 5 if (roll < 0.3 and tmp > 0.25) else (0 if roll < 0.4 else -1)
+			elif bio == WorldGen.MONTANA:
+				sp = 3 if roll < 0.3 else (0 if roll < 0.45 else -1)
+		if sp < 0:
+			continue
+		var top: int = terrain.column_top(wx, wz)
+		if top < 1:
+			continue
+		var cell := Vector3i(wx, top, wz)
+		if blocks.has(cell):
+			continue
+		base[cell] = make(PLANT, sp)
+		if pending_rem.has(cell):
+			continue
+		set_block(cell, PLANT, sp, false)
+	generating = false
+	flush()
+
+
+## Bambú silvestre: grupos en bosques húmedos y orillas de río. Crece solo con el tiempo.
+func _gen_bamboo(key: Vector2i) -> void:
+	var CHs: int = terrain.CH
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (key.x * 40503) ^ (key.y * 92821) ^ 7171
+	var cx := key.x * CHs + rng.randi_range(2, CHs - 3) - 42
+	var cz := key.y * CHs + rng.randi_range(2, CHs - 3) - 42
+	var roll := rng.randf()
+	if maxi(absi(cx), absi(cz)) < 50:
+		return
+	var fx := float(cx) + 0.5
+	var fz := float(cz) + 0.5
+	var bio := WorldGen.biome(fx, fz)
+	var chance := 0.0
+	if bio == WorldGen.BOSQUE and WorldGen.moist(fx, fz) > 0.1:
+		chance = 0.55
+	elif bio != WorldGen.ARENA and bio != WorldGen.MONTANA and WorldGen.river(fx, fz) > 0.02:
+		chance = 0.45
+	if roll >= chance:
+		return
+	generating = true
+	var n := 4 + rng.randi_range(0, 5)
+	for i in n:
+		var wx := cx + rng.randi_range(-2, 2)
+		var wz := cz + rng.randi_range(-2, 2)
+		var hh := 3 + rng.randi_range(0, 3)
+		var top: int = terrain.column_top(wx, wz)
+		if top < 1:
+			continue
+		for k in hh:
+			var cell := Vector3i(wx, top + k, wz)
+			if blocks.has(cell):
+				continue
+			base[cell] = make(BAMBOO, 2)
+			if pending_rem.has(cell):
+				continue
+			set_block(cell, BAMBOO, 2, false)
+	generating = false
+	flush()
+
+
+func _grow_bamboo() -> void:
+	if player == null:
+		return
+	var pp := player.global_position
+	var changed := false
+	for r in bamboo_roots.keys():
+		var rv: Vector3i = r
+		if absf(float(rv.x) - pp.x) > 48.0 or absf(float(rv.z) - pp.z) > 48.0:
+			continue
+		if get_id(rv) != BAMBOO or get_id(rv + Vector3i(0, -1, 0)) == BAMBOO:
+			bamboo_roots.erase(rv)
+			continue
+		var target := 3 + (absi(rv.x * 31 + rv.z * 17) % 4)
+		var cur := rv
+		var h := 0
+		while get_id(cur) == BAMBOO and h < 12:
+			var stg := get_param(cur) & 3
+			if stg < 2:
+				set_block(cur, BAMBOO, stg + 1, false)
+				changed = true
+			cur += Vector3i(0, 1, 0)
+			h += 1
+		var top_stage := get_param(cur + Vector3i(0, -1, 0)) & 3
+		if h < target and top_stage >= 1 and not has_block(cur) and not terrain.solid_world(cur):
+			set_block(cur, BAMBOO, 0, false)
+			changed = true
+	if changed:
+		flush()
+
+
+## Puerta: dos bloques (inferior y superior). param: bit0 eje (0 = a lo largo de X, 1 = a lo largo de Z), bit1 abierta, bit2 mitad superior.
+func _emit_door(p: Vector3i, param: int) -> void:
+	var lo := Vector3.ZERO
+	var hi := Vector3.ONE
+	var open := (param & 2) != 0
+	if (param & 1) == 0:
+		lo = Vector3(0, 0, 0) if open else Vector3(0, 0, 0.4)
+		hi = Vector3(0.2, 1, 1) if open else Vector3(1, 1, 0.6)
+	else:
+		lo = Vector3(0, 0, 0) if open else Vector3(0.4, 0, 0)
+		hi = Vector3(1, 1, 0.2) if open else Vector3(0.6, 1, 1)
+	_emit_box(p, lo, hi, Atlas.DOOR)
+
+
+## Caja con textura (para puertas): sin recorte de caras vecinas.
+func _emit_box(p: Vector3i, lo: Vector3, hi: Vector3, tile: int) -> void:
+	_has_s = true
+	var o := Vector3(p)
+	var ctr := (lo + hi) * 0.5
+	var hf := (hi - lo) * 0.5
+	var j := _jit(p, 0.04)
+	for f in 6:
+		var n: Vector3i = FN[f]
+		var u: Vector3i = FU[f]
+		var v: Vector3i = FV[f]
+		var ps := []
+		var uvs := []
+		var cs := []
+		var sh := 1.0 if f == 4 else (0.7 if f == 5 else 0.88)
+		for k in 4:
+			var su: int = SU[k]
+			var sv: int = SV[k]
+			var pos := o + ctr + Vector3(n) * hf + Vector3(u) * float(su) * hf + Vector3(v) * float(sv) * hf
+			ps.append(pos)
+			uvs.append(Atlas.uv(tile, float(su + 1) * 0.5, 1.0 - float(sv + 1) * 0.5))
+			cs.append(Color(sh * j, sh * j, sh * j, 1.0))
+		Atlas.quad(_st_s, ps, Vector3(n), uvs, cs, false, _col_s)
+
+
+## Abre/cierra una puerta (las dos mitades a la vez).
+func toggle_door(c: Vector3i) -> void:
+	if get_id(c) != DOOR:
+		return
+	var cells := [c]
+	var up := c + Vector3i(0, 1, 0)
+	var dn := c - Vector3i(0, 1, 0)
+	var upper := (get_param(c) & 4) != 0
+	if not upper and get_id(up) == DOOR and (get_param(up) & 4) != 0:
+		cells.append(up)
+	elif upper and get_id(dn) == DOOR and (get_param(dn) & 4) == 0:
+		cells.append(dn)
+	var newp := {}
+	for cc in cells:
+		newp[cc] = get_param(cc) ^ 2
+	for cc in cells:
+		set_block(cc, DOOR, newp[cc], true)
+
+
+## La otra mitad de una puerta (o null).
+func door_partner(c: Vector3i) -> Variant:
+	var upper := (get_param(c) & 4) != 0
+	var o := c - Vector3i(0, 1, 0) if upper else c + Vector3i(0, 1, 0)
+	if get_id(o) == DOOR:
+		return o
+	return null
 
 
 ## Losa de puente: medio bloque de alto, se camina encima.
@@ -763,6 +1323,10 @@ func _set_chunk_active(c: Dictionary, on: bool) -> void:
 
 func _process(delta: float) -> void:
 	_cull(delta)
+	_bam_t -= delta
+	if _bam_t <= 0.0:
+		_bam_t = 12.0
+		_grow_bamboo()
 	_clock += delta
 	_light_t -= delta
 	if _light_t > 0.0 or player == null:

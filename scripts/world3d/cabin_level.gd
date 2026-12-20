@@ -14,6 +14,13 @@ const Liquids := preload("res://scripts/world3d/liquids_3d.gd")
 const Save3D := preload("res://scripts/world3d/save_3d.gd")
 const FirstPerson := preload("res://scripts/world3d/first_person_3d.gd")
 const Survival3D := preload("res://scripts/world3d/survival_3d.gd")
+const Hunger3D := preload("res://scripts/world3d/hunger_3d.gd")
+const Farming3D := preload("res://scripts/world3d/farming_3d.gd")
+const Fauna3D := preload("res://scripts/world3d/fauna_3d.gd")
+const Cooking3D := preload("res://scripts/world3d/cooking_3d.gd")
+const Health3D := preload("res://scripts/world3d/health_3d.gd")
+const Combat3D := preload("res://scripts/world3d/combat_3d.gd")
+const Preserve3D := preload("res://scripts/world3d/preserve_3d.gd")
 const BlockWorld := preload("res://scripts/world3d/block_world.gd")
 const DayNight := preload("res://scripts/world3d/day_night.gd")
 const DialogueBoxScript := preload("res://scripts/ui/dialogue_box.gd")
@@ -73,6 +80,40 @@ func _ready() -> void:
 	blocks.setup(terrain, player)
 	blocks.populate_trees(ext["trees"])
 	survival.setup(self, terrain, blocks)
+	var hunger := Hunger3D.new()
+	hunger.name = "Hunger"
+	add_child(hunger)
+	hunger.setup(player, survival)
+	survival.hunger = hunger
+	var farming := Farming3D.new()
+	farming.name = "Farming"
+	add_child(farming)
+	farming.setup(survival, blocks, terrain, player)
+	survival.farming = farming
+	var health := Health3D.new()
+	health.name = "Health"
+	add_child(health)
+	health.setup(player, survival)
+	survival.health = health
+	var combat := Combat3D.new()
+	combat.name = "Combat"
+	add_child(combat)
+	combat.setup(survival, player)
+	survival.combat = combat
+	var preserve := Preserve3D.new()
+	preserve.name = "Preserve"
+	add_child(preserve)
+	preserve.setup(survival, blocks)
+	var cooking := Cooking3D.new()
+	cooking.name = "Cooking"
+	add_child(cooking)
+	cooking.setup(survival)
+	survival.cooking = cooking
+	var fauna := Fauna3D.new()
+	fauna.name = "Fauna"
+	add_child(fauna)
+	fauna.setup(survival, terrain, blocks, player, daynight)
+	survival.fauna = fauna
 	var liquids := Liquids.new()
 	liquids.name = "Liquids"
 	add_child(liquids)
@@ -405,7 +446,7 @@ func _build_ui() -> void:
 	hint_label.offset_right = 520
 	hint_label.offset_top = -64
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · SALTAR · ACCIÓN · GOLPE · PONER\nPC: WASD · Shift correr · Espacio saltar · E interactuar · G golpear/excavar · B poner bloque · C mochila · 1-9 elegir bloque"
+	hint_label.text = "Joystick: mover · Arrastra a la derecha: mirar · Toca: abrir/usar/colocar · Mantén: romper o recolectar · SALTAR\nPC: WASD · Shift correr · Espacio saltar · clic corto/largo igual que el dedo · C inventario · F vista · 1-9 elegir objeto"
 	hint_label.add_theme_font_size_override("font_size", 20)
 	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint_label.add_theme_constant_override("outline_size", 8)

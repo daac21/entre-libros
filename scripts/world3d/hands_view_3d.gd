@@ -5,8 +5,9 @@ extends Node3D
 const LP := preload("res://scripts/world3d/lowpoly.gd")
 const Atlas := preload("res://scripts/world3d/block_atlas.gd")
 
-const TOOLS := ["pico", "pala", "hacha"]
-const TOOL_DUR := {"pico": 0.34, "hacha": 0.36, "pala": 0.40, "mano": 0.26, "place": 0.24}
+const GearDB := preload("res://scripts/world3d/gear_db.gd")
+const TOOLS := ["pico", "pala", "hacha", "azada", "espada", "arco"]
+const TOOL_DUR := {"pico": 0.34, "hacha": 0.36, "pala": 0.40, "mano": 0.26, "place": 0.24, "espada": 0.30, "arco": 0.35}
 const SKIN := Color(0.96, 0.80, 0.68)
 const SLEEVE := Color(0.62, 0.34, 0.58)
 const WOOD := Color(0.50, 0.33, 0.18)
@@ -83,10 +84,11 @@ func _make_arm(right: bool) -> Node3D:
 
 # ---------------------------------------------------------------- objetos
 func swing(kind: String) -> void:
-	_kind = kind
+	var ty := GearDB.type_of(kind)
+	_kind = ty if ty != "" else kind
 	_t = 0.0
-	_dur = TOOL_DUR.get(kind, 0.3)
-	_tmp = kind if kind in TOOLS else ""
+	_dur = TOOL_DUR.get(_kind, 0.3)
+	_tmp = kind if (_kind in TOOLS) else ""
 
 
 func _apply_held(name: String) -> void:
@@ -115,22 +117,53 @@ func _build_item(name: String) -> Dictionary:
 		return {"node": node, "kind": "block"}
 	var b := LP.Builder.new(true)
 	var extra: MeshInstance3D = null
-	match name:
+	var ty := name
+	var hc := STONE_C
+	var ac := DARK_C
+	if GearDB.is_gear(name):
+		ty = GearDB.type_of(name)
+		hc = GearDB.main_color(name)
+		ac = GearDB.accent_color(name)
+	match ty:
 		"pico":
 			b.add(LP.box(Vector3(0.05, 0.52, 0.05)), LP.xf(Vector3(0, 0.26, 0)), WOOD)
-			b.add(LP.box(Vector3(0.30, 0.06, 0.08)), LP.xf(Vector3(0, 0.53, 0)), STONE_C)
-			b.add(LP.box(Vector3(0.13, 0.05, 0.07)), LP.xf(Vector3(0.18, 0.50, 0), Vector3(0, 0, -28)), STONE_C)
-			b.add(LP.box(Vector3(0.13, 0.05, 0.07)), LP.xf(Vector3(-0.18, 0.50, 0), Vector3(0, 0, 28)), STONE_C)
-			b.add(LP.box(Vector3(0.07, 0.08, 0.09)), LP.xf(Vector3(0, 0.51, 0)), DARK_C)
+			b.add(LP.box(Vector3(0.30, 0.06, 0.08)), LP.xf(Vector3(0, 0.53, 0)), hc)
+			b.add(LP.box(Vector3(0.13, 0.05, 0.07)), LP.xf(Vector3(0.18, 0.50, 0), Vector3(0, 0, -28)), hc)
+			b.add(LP.box(Vector3(0.13, 0.05, 0.07)), LP.xf(Vector3(-0.18, 0.50, 0), Vector3(0, 0, 28)), hc)
+			b.add(LP.box(Vector3(0.07, 0.08, 0.09)), LP.xf(Vector3(0, 0.51, 0)), ac)
 		"hacha":
 			b.add(LP.box(Vector3(0.05, 0.52, 0.05)), LP.xf(Vector3(0, 0.26, 0)), WOOD)
-			b.add(LP.box(Vector3(0.07, 0.17, 0.09)), LP.xf(Vector3(0, 0.46, 0)), DARK_C)
-			b.add(LP.box(Vector3(0.16, 0.24, 0.035)), LP.xf(Vector3(0.10, 0.47, 0)), STONE_C)
+			b.add(LP.box(Vector3(0.07, 0.17, 0.09)), LP.xf(Vector3(0, 0.46, 0)), ac)
+			b.add(LP.box(Vector3(0.16, 0.24, 0.035)), LP.xf(Vector3(0.10, 0.47, 0)), hc)
+		"azada":
+			b.add(LP.box(Vector3(0.045, 0.50, 0.045)), LP.xf(Vector3(0, 0.25, 0)), WOOD)
+			b.add(LP.box(Vector3(0.05, 0.05, 0.05)), LP.xf(Vector3(0, 0.50, 0)), ac)
+			b.add(LP.box(Vector3(0.15, 0.20, 0.03)), LP.xf(Vector3(0, 0.55, -0.07), Vector3(-35, 0, 0)), hc)
+		"regadera":
+			b.add(LP.box(Vector3(0.18, 0.15, 0.12)), LP.xf(Vector3(0, 0.10, 0)), Color(0.45, 0.60, 0.72))
+			b.add(LP.box(Vector3(0.035, 0.035, 0.16)), LP.xf(Vector3(0.0, 0.18, -0.13), Vector3(-30, 0, 0)), Color(0.40, 0.52, 0.62))
+			b.add(LP.box(Vector3(0.03, 0.14, 0.03)), LP.xf(Vector3(0.0, 0.20, 0.07)), Color(0.40, 0.52, 0.62))
 		"pala":
 			b.add(LP.box(Vector3(0.045, 0.40, 0.045)), LP.xf(Vector3(0, 0.20, 0)), WOOD)
 			b.add(LP.box(Vector3(0.13, 0.035, 0.035)), LP.xf(Vector3(0, -0.01, 0)), WOOD)
-			b.add(LP.box(Vector3(0.16, 0.24, 0.035)), LP.xf(Vector3(0, 0.50, 0)), STONE_C)
-			b.add(LP.box(Vector3(0.05, 0.05, 0.05)), LP.xf(Vector3(0, 0.39, 0)), DARK_C)
+			b.add(LP.box(Vector3(0.16, 0.24, 0.035)), LP.xf(Vector3(0, 0.50, 0)), hc)
+			b.add(LP.box(Vector3(0.05, 0.05, 0.05)), LP.xf(Vector3(0, 0.39, 0)), ac)
+		"espada":
+			b.add(LP.box(Vector3(0.035, 0.14, 0.035)), LP.xf(Vector3(0, 0.07, 0)), WOOD)
+			b.add(LP.sphere(0.035, 6, 3), LP.xf(Vector3(0, -0.005, 0)), ac)
+			b.add(LP.box(Vector3(0.17, 0.03, 0.05)), LP.xf(Vector3(0, 0.15, 0)), ac)
+			b.add(LP.box(Vector3(0.055, 0.42, 0.014)), LP.xf(Vector3(0, 0.37, 0)), hc)
+			b.add(LP.box(Vector3(0.04, 0.04, 0.014)), LP.xf(Vector3(0, 0.595, 0), Vector3(0, 0, 45)), hc.lightened(0.1))
+			b.add(LP.box(Vector3(0.012, 0.40, 0.016)), LP.xf(Vector3(0, 0.37, 0)), hc.lightened(0.25))
+		"arco":
+			b.add(LP.box(Vector3(0.04, 0.12, 0.04)), LP.xf(Vector3(0, 0.30, 0)), ac)
+			b.add(LP.box(Vector3(0.035, 0.28, 0.035)), LP.xf(Vector3(0.05, 0.50, 0), Vector3(0, 0, -16)), hc)
+			b.add(LP.box(Vector3(0.035, 0.28, 0.035)), LP.xf(Vector3(0.05, 0.10, 0), Vector3(0, 0, 16)), hc)
+			b.add(LP.box(Vector3(0.012, 0.66, 0.012)), LP.xf(Vector3(-0.045, 0.30, 0)), Color(0.98, 0.95, 0.9))
+		"flecha":
+			b.add(LP.box(Vector3(0.015, 0.34, 0.015)), LP.xf(Vector3(0, 0.17, 0)), Color(0.95, 0.88, 0.75))
+			b.add(LP.box(Vector3(0.04, 0.06, 0.04)), LP.xf(Vector3(0, 0.36, 0)), Color(1.0, 0.76, 0.86))
+			b.add(LP.box(Vector3(0.05, 0.05, 0.012)), LP.xf(Vector3(0, 0.04, 0)), Color(0.74, 0.88, 0.66))
 		"antorcha":
 			b.add(LP.box(Vector3(0.06, 0.42, 0.06)), LP.xf(Vector3(0, 0.21, 0)), WOOD)
 			b.add(LP.box(Vector3(0.09, 0.06, 0.09)), LP.xf(Vector3(0, 0.44, 0)), DARK_C)
@@ -154,7 +187,7 @@ func _build_item(name: String) -> Dictionary:
 	if extra != null:
 		extra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(extra)
-	return {"node": node, "kind": "tool" if name in TOOLS or name in ["antorcha", "vara"] else "block"}
+	return {"node": node, "kind": "tool" if (ty in TOOLS or name in ["antorcha", "vara", "flecha"]) else "block"}
 
 
 func _cube(side: int, top: int, hx: float, hy: float, cut: bool) -> MeshInstance3D:
@@ -200,7 +233,7 @@ static func _sm(x: float) -> float:
 func _pose(kind: String, t: float) -> Array:
 	var w := 0.0
 	match kind:
-		"pico", "hacha":
+		"pico", "hacha", "espada":
 			if t < 0.30:
 				w = _sm(t / 0.30)
 			elif t < 0.55:
@@ -209,7 +242,7 @@ func _pose(kind: String, t: float) -> Array:
 				w = -1.2 * (1.0 - _sm((t - 0.55) / 0.45))
 			var zt := -0.035 * w if kind == "hacha" else 0.0
 			return [Vector3(0.0, 0.04 * w, 0.06 * w), 0.55 * w, zt * 8.0, -0.45 * w, false]
-		"pala":
+		"pala", "azada":
 			var d := 0.0
 			if t < 0.5:
 				d = -0.75 * _sm(t / 0.5)
@@ -217,6 +250,9 @@ func _pose(kind: String, t: float) -> Array:
 				var k := (t - 0.5) / 0.5
 				d = -0.75 * (1.0 - _sm(k)) + 0.38 * sin(k * PI)
 			return [Vector3(0.0, 0.02 * d, -0.07 * sin(t * PI)), d * 0.7, 0.0, -d * 0.9, false]
+		"arco":
+			var sb := sin(t * PI)
+			return [Vector3(0.0, 0.0, -0.08 * sb), -0.10 * sb, 0.0, 0.12 * sb, true]
 		"place":
 			var s := sin(t * PI)
 			return [Vector3(0.0, -0.05 * s, -0.10 * s), -0.28 * s, 0.0, 0.15 * s, true]

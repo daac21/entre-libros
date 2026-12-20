@@ -1,8 +1,26 @@
 extends CanvasLayer
-## Controles táctiles para 3D: joystick flotante (izquierda), arrastrar para girar la cámara
-## (derecha), botones SALTAR y ACCIÓN. En PC, el mouse hace de dedo (emulate_touch_from_mouse).
+## Controles táctiles para 3D: joystick flotante (izquierda), botón SALTAR y la mitad derecha
+## de la pantalla como superficie de interacción directa con el mundo:
+##   · arrastrar = mirar          · toque corto = tap (usar / abrir / colocar)
+##   · mantener quieto = hold (romper / recolectar), el dedo sigue la mira
+## En PC, el mouse hace de dedo (emulate_touch_from_mouse).
 
 signal look(rel: Vector2)
+signal tap(pos: Vector2)
+signal hold_begin(pos: Vector2)
+signal hold_update(pos: Vector2)
+signal hold_end()
+
+const HOLD_TIME := 0.35
+const TAP_SLOP := 14.0
+
+var ui_blockers: Array = []       # Controls de la interfaz: los toques sobre ellos no llegan al mundo
+var hold_looks := false           # true (primera persona): mantener + arrastrar también gira la cámara
+var _look_start := Vector2.ZERO
+var _look_pos := Vector2.ZERO
+var _look_t := 0.0
+var _look_moved := false
+var _hold := false
 
 var move_vector := Vector2.ZERO
 var _joy_idx := -1
@@ -50,10 +68,33 @@ func buttons() -> Array:
 	var s := get_size()
 	return [
 		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 74.0},
-		{"action": "interact", "label": "ACCIÓN", "center": Vector2(s.x - 285, s.y - 105), "radius": 62.0},
-		{"action": "hit", "label": "GOLPE", "center": Vector2(s.x - 200, s.y - 270), "radius": 62.0},
-		{"action": "place", "label": "PONER", "center": Vector2(s.x - 345, s.y - 245), "radius": 56.0},
 	]
+
+
+func _over_ui(p: Vector2) -> bool:
+	for c in ui_blockers:
+		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	if _look_idx == -1:
+		return
+	_look_t += delta
+	if not _hold and not _look_moved and _look_t >= HOLD_TIME:
+		_hold = true
+		hold_begin.emit(_look_pos)
+
+
+func _end_look() -> void:
+	if _hold:
+		hold_end.emit()
+	elif not _look_moved and _look_t < HOLD_TIME:
+		tap.emit(_look_pos)
+	_hold = false
+	_look_moved = false
+	_look_idx = -1
 
 
 func _input(event: InputEvent) -> void:
@@ -63,6 +104,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var p: Vector2 = event.position
 		if event.pressed:
+			if _over_ui(p):
+				return
 			for b in buttons():
 				if p.distance_to(b["center"]) <= b["radius"] + 12.0:
 					_btn_idx[event.index] = b["action"]
@@ -78,12 +121,17 @@ func _input(event: InputEvent) -> void:
 				pass  # botones del HUD
 			elif _look_idx == -1 and p.x >= s.x * 0.42:
 				_look_idx = event.index
+				_look_start = p
+				_look_pos = p
+				_look_t = 0.0
+				_look_moved = false
+				_hold = false
 		else:
 			if event.index == _joy_idx:
 				_joy_idx = -1
 				move_vector = Vector2.ZERO
 			elif event.index == _look_idx:
-				_look_idx = -1
+				_end_look()
 			elif _btn_idx.has(event.index):
 				Input.action_release(_btn_idx[event.index])
 				_btn_idx.erase(event.index)
@@ -94,7 +142,16 @@ func _input(event: InputEvent) -> void:
 			move_vector = ((_joy_pos - _joy_origin).limit_length(110.0)) / 110.0
 			_overlay.queue_redraw()
 		elif event.index == _look_idx:
-			look.emit(event.relative)
+			_look_pos = event.position
+			if _hold:
+				hold_update.emit(_look_pos)
+				if hold_looks:
+					look.emit(event.relative)
+			else:
+				if not _look_moved and _look_pos.distance_to(_look_start) > TAP_SLOP:
+					_look_moved = true
+				if _look_moved:
+					look.emit(event.relative)
 
 
 func _exit_tree() -> void:
@@ -106,6 +163,10 @@ func hide_controls() -> void:
 	visible = false
 	move_vector = Vector2.ZERO
 	_joy_idx = -1
+	if _hold:
+		hold_end.emit()
+	_hold = false
+	_look_moved = false
 	_look_idx = -1
 	for a in _btn_idx.values():
 		Input.action_release(a)

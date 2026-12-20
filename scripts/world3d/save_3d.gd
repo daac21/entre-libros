@@ -1,6 +1,6 @@
 extends Node
 ## Guardado local del modo 3D (user://entre_paginas_3d.json):
-## bloques puestos/quitados (árboles incluidos), tierra excavada, cofres, mochila,
+## bloques puestos/quitados (árboles incluidos), tierra excavada, cofres, inventario,
 ## herramientas, hora del día, posición de Juli y de Candy.
 ## Se guarda solo cada 30 s, al pausar/cerrar la app y al salir de la escena.
 
@@ -80,6 +80,14 @@ func save_game() -> void:
 		"add": add, "rem": rem, "dug": dug, "chests": ch,
 		"inv": survival.inv, "tools": survival.tools, "sel": survival.sel,
 		"time": daynight.t if daynight else 0.12,
+		"hunger": survival.hunger.value if survival.hunger else 100.0,
+		"farm": survival.farming.export() if survival.farming else {},
+		"cook": survival.cooking.export() if survival.cooking else {},
+		"slots": survival.invui.export() if survival.invui else {},
+		"dur": survival.dur, "equipped": survival.equipped,
+		"health": survival.health.value if survival.health else 20.0,
+		"fauna": survival.fauna.export() if survival.fauna else [],
+		"unlocked": survival.unlocked.keys(),
 		"player": [pp.x, pp.y, pp.z],
 	}
 	var c = level.get("candy")
@@ -131,6 +139,28 @@ func load_game() -> void:
 	for k in data.get("tools", {}).keys():
 		survival.tools[k] = bool(data["tools"][k])
 	survival.sel = str(data.get("sel", ""))
+	survival.unlocked.clear()
+	for u in data.get("unlocked", []):
+		survival.unlocked[str(u)] = true
+	if survival.hunger:
+		survival.hunger.set_value(float(data.get("hunger", 100.0)))
+	if survival.farming:
+		survival.farming.import_data(data.get("farm", {}))
+	survival.dur.clear()
+	for k in data.get("dur", {}).keys():
+		survival.dur[k] = float(data["dur"][k])
+	survival.equipped.clear()
+	for k in data.get("equipped", {}).keys():
+		survival.equipped[k] = str(data["equipped"][k])
+	survival._update_armor_visual()
+	if survival.health:
+		survival.health.set_value(float(data.get("health", 20.0)))
+	if survival.invui:
+		survival.invui.import_data(data.get("slots", {}))
+	if survival.cooking:
+		survival.cooking.import_data(data.get("cook", {}))
+	if survival.fauna and data.has("fauna"):
+		survival.fauna.import_data(data.get("fauna", []))
 	survival._refresh()
 	if daynight:
 		daynight.t = float(data.get("time", 0.12))

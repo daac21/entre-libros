@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Diario: misiones activas y completadas, y la mochila con iconos. Se reconstruye al abrirse.
+## Diario: misiones activas y completadas, y el inventario con iconos. Se reconstruye al abrirse.
 
 signal closed
 
@@ -52,7 +52,7 @@ func _build() -> void:
 	cols.add_theme_constant_override("separation", 30)
 	root.add_child(cols)
 	cols.add_child(_column("Misiones", _quest_rows()))
-	cols.add_child(_column("Mochila", _item_rows()))
+	cols.add_child(_column("Inventario", _item_rows()))
 
 	var btn := Button.new()
 	btn.text = "Cerrar"

@@ -1,10 +1,11 @@
 extends Node3D
 ## Juli en 3D (procedural, low poly estilizado). Fiel a la hoja de referencia:
 ## cabello largo ondulado vino→magenta con fleco, ojos grandes café, playera negra,
-## jeans con dobladillo, tenis blancos con detalle azul marino, mochila café, muñequeras negras.
+## jeans con dobladillo, tenis blancos con detalle azul marino, muñequeras negras.
 ## Frente = -Z. Origen en los pies. animate() mueve brazos, piernas, pelo y parpadeo.
 
 const LP := preload("res://scripts/world3d/lowpoly.gd")
+const GearDB := preload("res://scripts/world3d/gear_db.gd")
 
 const SKIN := Color(0.93, 0.72, 0.58)
 const HAIR := Color(0.24, 0.045, 0.11)
@@ -14,7 +15,6 @@ const JEANS := Color(0.16, 0.28, 0.55)
 const JEANS_LIGHT := Color(0.32, 0.46, 0.72)
 const SHOE := Color(0.97, 0.97, 0.95)
 const NAVY := Color(0.10, 0.14, 0.36)
-const BAG := Color(0.66, 0.54, 0.36)
 const EYE := Color(0.20, 0.10, 0.07)
 
 var _legs: Array[Node3D] = []
@@ -29,6 +29,7 @@ var _blink := 0.0
 var _next_blink := 2.5
 var _squash := 0.0
 var _was_air := false
+var _armor_nodes: Array = []
 
 
 func _ready() -> void:
@@ -63,13 +64,10 @@ func _build() -> void:
 		_part(leg, LP.sphere(0.045, 8, 4), NAVY, Vector3(side * -0.02, -0.52, -0.1), Vector3.ZERO, Vector3(1.0, 0.5, 1.6))
 		_part(leg, LP.sphere(0.035, 8, 4), JEANS_LIGHT, Vector3(side * 0.03, -0.2, -0.075), Vector3.ZERO, Vector3(1, 1.5, 0.3))  # rotura
 		_legs.append(leg)
-	# --- torso, cinturón y mochila
+	# --- torso y cinturón
 	_part(_body, LP.capsule(0.175, 0.42, 16, 6), SHIRT, Vector3(0, 0.84, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.82))
 	_part(_body, LP.cyl(0.18, 0.18, 0.04, 16), Color(0.30, 0.2, 0.12), Vector3(0, 0.66, 0))
-	_part(_body, LP.capsule(0.13, 0.36, 12, 5), BAG, Vector3(0, 0.86, 0.19))
-	_part(_body, LP.sphere(0.11, 10, 5), BAG.darkened(0.15), Vector3(0, 1.0, 0.2), Vector3.ZERO, Vector3(1.1, 0.5, 0.8))
 	for side in [-1.0, 1.0]:
-		_part(_body, LP.capsule(0.022, 0.3, 6, 3), BAG.darkened(0.3), Vector3(side * 0.1, 0.9, -0.12), Vector3(0, 0, side * -4))
 		# --- brazos
 		var arm := _pivot(_body, Vector3(side * 0.205, 1.0, 0))
 		_part(arm, LP.sphere(0.075, 12, 6), SHIRT, Vector3(0, -0.02, 0))
@@ -112,6 +110,49 @@ func _build() -> void:
 		var x := -0.16 + float(k) * 0.08
 		var tilt := 8.0 if k % 2 == 0 else -8.0
 		_part(_hair, LP.capsule(0.05, 0.34, 8, 3), HAIR.lerp(HAIR_TIP, 0.6 + 0.1 * float(k % 2)), Vector3(x, -0.74 - 0.03 * float(k % 3), 0.08), Vector3(0, 0, tilt), Vector3(1, 1, 0.8), 0.15)
+
+
+func _ap(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> void:
+	_armor_nodes.append(_part(parent, mesh, color, pos, rot, scl, 0.45))
+
+
+## Viste las piezas de armadura equipadas (slot -> id), en colores pastel según el material.
+func set_armor(eq: Dictionary) -> void:
+	for n in _armor_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_armor_nodes.clear()
+	if _body == null:
+		return
+	for slot in eq.keys():
+		var id := str(eq[slot])
+		if not GearDB.is_gear(id):
+			continue
+		var m := GearDB.main_color(id)
+		var a := GearDB.accent_color(id)
+		var rich := GearDB.tier_of(id) == "diamante"
+		match str(slot):
+			"casco":
+				_ap(_head, LP.sphere(0.345, 18, 8), m, Vector3(0, 0.16, 0.04), Vector3.ZERO, Vector3(1.0, 0.62, 1.02))
+				_ap(_head, LP.cyl(0.335, 0.335, 0.035, 18), a, Vector3(0, 0.16, 0.04))
+				_ap(_head, LP.sphere(0.065, 8, 4), a, Vector3(0, 0.38 if rich else 0.33, 0.04))
+				if rich:
+					_ap(_head, LP.cone(0.04, 0.14, 5), a.lightened(0.15), Vector3(0, 0.46, 0.04))
+			"peto":
+				_ap(_body, LP.capsule(0.195, 0.40, 16, 6), m, Vector3(0, 0.84, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.88))
+				_ap(_body, LP.cyl(0.205, 0.205, 0.05, 16), a, Vector3(0, 0.67, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.88))
+				_ap(_body, LP.sphere(0.045, 8, 4), a, Vector3(0, 0.93, -0.17))
+				for sd in [-1.0, 1.0]:
+					_ap(_body, LP.sphere(0.095, 10, 5), a, Vector3(float(sd) * 0.215, 1.03, 0), Vector3.ZERO, Vector3(1.0, 0.7, 1.0))
+					_ap(_body, LP.sphere(0.085, 10, 5), m, Vector3(float(sd) * 0.215, 1.0, 0), Vector3.ZERO, Vector3(1.0, 0.8, 1.0))
+			"pantalones":
+				for leg in _legs:
+					_ap(leg, LP.capsule(0.108, 0.36, 12, 5), m, Vector3(0, -0.16, 0))
+					_ap(leg, LP.sphere(0.065, 8, 4), a, Vector3(0, -0.3, -0.08))
+			"botas":
+				for leg in _legs:
+					_ap(leg, LP.sphere(0.128, 12, 6), m, Vector3(0, -0.54, -0.04), Vector3.ZERO, Vector3(1.0, 0.72, 1.6))
+					_ap(leg, LP.cyl(0.108, 0.118, 0.13, 12), a, Vector3(0, -0.42, 0))
 
 
 func animate(delta: float, speed: float, on_floor: bool, vy: float, running: bool) -> void:

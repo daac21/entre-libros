@@ -13,6 +13,8 @@ var cam_rig: Node3D
 var touch: Node
 var model: Node3D
 var running := false
+var speed_mods := {}      # multiplicadores de velocidad (agua, hambre...)
+var jump_scale := 1.0
 var _highlighted: Node = null
 
 
@@ -53,13 +55,17 @@ func _physics_process(delta: float) -> void:
 			speed = run_speed if running else walk_speed
 	else:
 		running = false
+	var sm := 1.0
+	for mk in speed_mods.keys():
+		sm *= float(speed_mods[mk])
+	speed *= sm
 	var accel := 22.0 if speed > 0.0 else 18.0
 	velocity.x = move_toward(velocity.x, dir.x * speed, accel * delta)
 	velocity.z = move_toward(velocity.z, dir.z * speed, accel * delta)
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	elif control_enabled and Input.is_action_just_pressed("jump"):
-		velocity.y = jump_velocity
+		velocity.y = jump_velocity * jump_scale
 	move_and_slide()
 	if speed > 0.0:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-13.0 * delta))

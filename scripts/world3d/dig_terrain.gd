@@ -182,6 +182,15 @@ func kind_of(v: Vector3i) -> String:
 	var o := ore_at(v)
 	if o != "":
 		return o
+	if v.y >= kt(v.x, v.z) - 3:
+		var wx := float(v.x) - HALF
+		var wz := float(v.z) - HALF
+		if WorldGen.blend(wx, wz) > 0.6:
+			var bio := WorldGen.biome(wx, wz)
+			if bio == WorldGen.ARENA:
+				return "arena"
+			if bio == WorldGen.MONTANA and v.y >= 16:
+				return "hielo"
 	return "piedra" if v.y <= maxi(STONE_K, kt(v.x, v.z) - 5) else "tierra"
 
 
@@ -194,8 +203,22 @@ func ore_at(v: Vector3i) -> String:
 		return "carbon"
 	if v.y <= -6 and r >= 70 and r < 108:
 		return "cobre"
-	if v.y <= -11 and r >= 108 and r < 118:
+	if v.y <= -8 and r >= 108 and r < 136:
+		return "hierro"
+	if v.y >= -6 and v.y <= -1 and r >= 136 and r < 160:
+		return "arcilla"
+	if v.y >= -8 and v.y <= -1 and r >= 161 and r < 200:
+		return "grava"
+	if v.y <= -9 and r >= 201 and r < 212:
+		return "cuarzo"
+	if v.y <= -12 and r >= 212 and r < 222:
+		return "oro"
+	if v.y <= -14 and r >= 222 and r < 227:
+		return "esmeralda"
+	if v.y <= -11 and r >= 228 and r < 237:
 		return "diamante"
+	if v.y <= -15 and r >= 237 and r < 241:
+		return "cristal_magico"
 	return ""
 
 
@@ -412,6 +435,24 @@ func _tile_of(v: Vector3i) -> int:
 			return Atlas.COPPER
 		"diamante":
 			return Atlas.DIAMOND
+		"hierro":
+			return Atlas.IRON
+		"oro":
+			return Atlas.GOLD
+		"cuarzo":
+			return Atlas.QUARTZ
+		"esmeralda":
+			return Atlas.EMERALD
+		"cristal_magico":
+			return Atlas.MAGIC_CRYSTAL
+		"arcilla":
+			return Atlas.CLAY
+		"arena":
+			return Atlas.SAND
+		"grava":
+			return Atlas.GRAVEL
+		"hielo":
+			return Atlas.ICE
 		"piedra":
 			return Atlas.STONE
 	return Atlas.DIRT

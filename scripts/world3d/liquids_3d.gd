@@ -246,5 +246,4 @@ func _physics_process(delta: float) -> void:
 	var wading := pos.y < CabinBuilder.WATER_Y - 0.1 and (CabinBuilder.lake_dist(pos.x, pos.z) < 1.4 or m >= 44.0)
 	_wade = move_toward(_wade, 1.0 if wading else 0.0, delta * 4.0)
 	var f := lerpf(1.0, 0.55, _wade)
-	player.walk_speed = _walk0 * f
-	player.run_speed = _run0 * f
+	player.speed_mods["agua"] = f

@@ -67,6 +67,17 @@ static func height(x: float, z: float, n: FastNoiseLite) -> float:
 	return lerpf(ih, mainland(x, z), b)
 
 
+## Temperatura y humedad (-1..1) para repartir las familias de árboles.
+static func temp(x: float, z: float) -> float:
+	_ensure()
+	return _nt.get_noise_2d(x, z)
+
+
+static func moist(x: float, z: float) -> float:
+	_ensure()
+	return _nm.get_noise_2d(x, z)
+
+
 static func biome(x: float, z: float) -> int:
 	_ensure()
 	if mount(x, z) > 0.35:
