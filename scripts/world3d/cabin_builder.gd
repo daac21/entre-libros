@@ -627,6 +627,7 @@ static func _multimesh(mesh: Mesh, mat: Material, xforms: Array) -> MultiMeshIns
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
 	inst.material_override = mat
+	inst.add_to_group("scatter_mm")
 	return inst
 
 

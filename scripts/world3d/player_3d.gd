@@ -65,7 +65,8 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	elif control_enabled and Input.is_action_just_pressed("jump"):
-		velocity.y = jump_velocity * jump_scale
+		# contra una pared (p. ej. dentro de un hoyo) el salto es más fuerte para poder salir
+		velocity.y = jump_velocity * jump_scale * (1.45 if is_on_wall() else 1.0)
 	move_and_slide()
 	if speed > 0.0:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-13.0 * delta))

@@ -708,6 +708,7 @@ func _hit_voxel(v: Vector3i) -> void:
 	if prog >= HP[cat]:
 		prog_voxel.erase(v)
 		terrain.dig(v)
+		_clear_above(v)
 		_spawn_drop(kind, c + Vector3(0, 0.3, 0))
 		if kind == "piedra" and randf() < 0.03:
 			_spawn_drop("hueso", c + Vector3(0, 0.4, 0.2))
@@ -1014,6 +1015,30 @@ func _drop_step(t: float, mi: Node3D, start: Vector3, land: Vector3) -> void:
 
 
 var _stuck_t := 0.0
+
+
+## Al excavar la capa de arriba, las plantas, flores y hierba que estaban encima desaparecen (no quedan flotando).
+func _clear_above(v: Vector3i) -> void:
+	if not terrain.top_dug(v.x, v.z):
+		return
+	var wc: Vector3 = terrain.block_center(v)
+	var cell := Vector3i(floori(wc.x), floori(wc.y), floori(wc.z))
+	for dy in range(1, 5):
+		var c := cell + Vector3i(0, dy, 0)
+		var id: int = blocks.get_id(c)
+		if id in [BW.FLOWER, BW.PLANT, BW.CROP, BW.BAMBOO, BW.TORCH]:
+			var dn: String = blocks.drop_of(id)
+			blocks.remove_block(c)
+			if dn != "":
+				_spawn_drop(dn, wc + Vector3(0, 0.6, 0))
+		else:
+			break
+	for n in get_tree().get_nodes_in_group("scatter_mm"):
+		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
+		for i in mm.instance_count:
+			var t: Transform3D = mm.get_instance_transform(i)
+			if absf(t.origin.x - wc.x) < 0.8 and absf(t.origin.z - wc.z) < 0.8 and absf(t.origin.y - (wc.y + 0.5)) < 1.3:
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
 
 
 func _solid_cell(c: Vector3i) -> bool:
