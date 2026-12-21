@@ -746,7 +746,7 @@ static func build_details(parent: Node3D) -> void:
 		b.add(LP.box(Vector3(1.4, 0.2, 0.3)), LP.xf(Vector3(wx, 0.88, 3.28)), DARKWOOD)
 		b.add(LP.box(Vector3(1.3, 0.06, 0.22)), LP.xf(Vector3(wx, 0.99, 3.28)), Color(0.28, 0.5, 0.22))
 		for k in 7:
-			var fx := wx - 0.55 + float(k) * 0.18
+			var fx: float = wx - 0.55 + float(k) * 0.18
 			var fc: Color = [Color(1.0, 0.5, 0.7), Color(1.0, 0.88, 0.35), Color(0.98, 0.98, 0.95), Color(0.75, 0.55, 1.0)][rng.randi() % 4]
 			b.add(LP.sphere(0.07, 6, 3), LP.xf(Vector3(fx, 1.07 + rng.randf() * 0.06, 3.3)), fc)
 		for k in 4:
@@ -767,7 +767,7 @@ static func build_details(parent: Node3D) -> void:
 		b.add(LP.box(Vector3(sx * 0.7, sy * 0.6, sz * 0.7)), LP.xf(rp + Vector3(sx * 0.3, sy * 0.3, 0.3), Vector3(0, 18, 0)), STONE.darkened(0.12))
 		b.add(LP.box(Vector3(sx * 1.05, 0.22, sz * 1.05)), LP.xf(rp + Vector3(0, sy - 0.02, 0)), Color(0.34, 0.62, 0.26))
 		for k in 3:
-			var hx := rp.x + rng.randf_range(-sx * 0.4, sx * 0.4)
+			var hx: float = rp.x + rng.randf_range(-sx * 0.4, sx * 0.4)
 			var hl := 0.6 + rng.randf() * 0.9
 			b.add(LP.box(Vector3(0.06, hl, 0.05)), LP.xf(Vector3(hx, sy - hl * 0.5, rp.z + sz * 0.5 + 0.02)), Color(0.3, 0.64, 0.28))
 		LP.box_collider(parent, rp + Vector3(0, sy * 0.5, 0), Vector3(sx, sy, sz))
