@@ -63,6 +63,7 @@ const OVEN_FRONT := 54
 const STOVE_TOP := 55
 const PREP_TOP := 56
 const METAL := 57
+const VINE := 58
 
 static var _tex: ImageTexture
 static var _mat_op: StandardMaterial3D
@@ -180,7 +181,8 @@ static func _noise(seed_: int, freq: float) -> FastNoiseLite:
 
 static func _stone_px(x: int, y: int, n1: FastNoiseLite, n2: FastNoiseLite, rng: RandomNumberGenerator) -> Color:
 	var v := n1.get_noise_2d(x, y) * 0.5 + 0.5
-	var c := _m(Color(0.52, 0.53, 0.58), 0.82 + 0.3 * v)
+	var c := _m(Color(0.58, 0.57, 0.60), 0.84 + 0.3 * v)
+	c = c.lerp(Color(0.52, 0.62, 0.42), clampf(n2.get_noise_2d(x * 0.5 + 50.0, y * 0.5) - 0.35, 0.0, 0.4))
 	if absf(n2.get_noise_2d(x * 1.7 + 13.0, y * 1.7 + 13.0)) < 0.05:
 		c = _m(c, 0.62)
 	var r := rng.randf()
@@ -242,7 +244,7 @@ static func _gen(t: int) -> Image:
 				DIRT:
 					var v := n1.get_noise_2d(x, y) * 0.5 + 0.5
 					var w := n2.get_noise_2d(x + 40.0, y + 40.0) * 0.5 + 0.5
-					c = Color(0.47, 0.31, 0.20).lerp(Color(0.36, 0.23, 0.14), v)
+					c = Color(0.55, 0.36, 0.22).lerp(Color(0.40, 0.26, 0.15), v)
 					c = _m(c, 0.9 + 0.2 * w)
 					var r := rng.randf()
 					if r < 0.05:
@@ -414,6 +416,17 @@ static func _gen(t: int) -> Image:
 					c = Color(0.62, 0.84, 0.97).lerp(Color(0.86, 0.96, 1.0), iv)
 					if absf(n2.get_noise_2d(x * 1.3, y * 1.3)) < 0.045:
 						c = Color(0.97, 1.0, 1.0)
+				VINE:
+					c = Color(0, 0, 0, 0)
+					for sx in [6, 16, 25]:
+						var cxs := float(sx) + sin(float(y) * 0.32 + float(sx)) * 1.3
+						if absf(float(x) - cxs) < 0.9 and y < 29 - (sx % 5) * 3:
+							c = _m(Color(0.62, 0.86, 0.40), 0.75 + rng.randf() * 0.25)
+						for ly in [7, 15, 23]:
+							var lyy := float(ly) + float(sx % 4) * 2.0
+							var dl := Vector2(float(x) - cxs - (3.0 if (ly / 8) % 2 == 0 else -3.0), float(y) - lyy)
+							if dl.x * dl.x / 7.0 + dl.y * dl.y / 3.0 < 1.0 and lyy < 29 - (sx % 5) * 3:
+								c = _m(Color(0.80, 1.0, 0.60), 0.78 + rng.randf() * 0.3)
 				MOSS:
 					var mv := n1.get_noise_2d(x * 1.5, y * 1.5) * 0.5 + 0.5
 					c = Color(0.20, 0.44, 0.17).lerp(Color(0.36, 0.64, 0.25), mv)

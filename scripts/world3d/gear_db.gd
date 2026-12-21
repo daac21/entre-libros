@@ -257,7 +257,7 @@ static func recipes() -> Array:
 				var ar := {"id": id_of(ty, ti), "tool": true, "gear": true, "tier": ti, "need": {mat: int(ARMOR_COST[ty])}}
 				ar.merge(req)
 				out.append(ar)
-	out.append({"id": "flecha", "gives": 4, "gear": true, "tier": "madera", "need": {"vara": 1, "piedra": 1, "fibra": 1}})
+	out.append({"id": "flecha", "gives": 4, "gear": true, "tier": "madera", "need": {"vara": 1, "piedra": 1, "pluma": 1}})
 	return out
 
 

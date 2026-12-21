@@ -33,6 +33,7 @@ const DATA := {
 	"hacha_hierro": ["Hacha de hierro", "Herramientas", 0], "pala_hierro": ["Pala de hierro", "Herramientas", 0], "pico_hierro": ["Pico de hierro", "Herramientas", 0],
 	"refrigerador": ["Refrigerador", "Objetos fabricados", 0], "congelador": ["Congelador", "Objetos fabricados", 0], "horno": ["Horno", "Objetos fabricados", 0],
 	"estufa": ["Estufa", "Objetos fabricados", 0], "mesa_prep": ["Mesa de preparación", "Objetos fabricados", 0],
+	"fundicion": ["Horno de fundición", "Objetos fabricados", 0], "yunque": ["Yunque de herrero", "Objetos fabricados", 0],
 	"comida_podrida": ["Comida podrida", "Materiales", 0], "abono": ["Abono", "Materiales", 0],
 	"ensalada_completa": ["Ensalada completa", "Alimentos", 28], "salsa_roja": ["Salsa roja", "Alimentos", 24], "smoothie_magico": ["Smoothie mágico", "Alimentos", 40],
 	"pure_papa": ["Puré de papa", "Alimentos", 24], "omelette": ["Omelette", "Alimentos", 28], "estofado": ["Estofado", "Alimentos", 36],

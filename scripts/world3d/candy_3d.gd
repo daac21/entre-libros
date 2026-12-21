@@ -3,6 +3,7 @@ extends Node3D
 ## hocico crema, pañuelo morado con huellita (referencia: hoja de Candy). Frente = -Z.
 
 const LP := preload("res://scripts/world3d/lowpoly.gd")
+const ModelGLB := preload("res://scripts/world3d/model_glb.gd")
 
 const BROWN := Color(0.44, 0.25, 0.14)
 const CREAM := Color(0.97, 0.90, 0.76)
@@ -25,8 +26,14 @@ var _idle := 0.0
 var _sit := 0.0
 
 
+var _glb: Dictionary = {}
+var _glb_idle := 0.0
+
+
 func _ready() -> void:
-	_build()
+	_glb = ModelGLB.attach(self, "res://assets/models/candy")
+	if _glb.is_empty():
+		_build()
 
 
 func _part(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, rim: float = 0.3) -> MeshInstance3D:
@@ -92,6 +99,10 @@ func _build() -> void:
 
 
 func animate(delta: float, speed: float, on_floor: bool, vy: float, running: bool) -> void:
+	if not _glb.is_empty():
+		_glb_idle = _glb_idle + delta if (speed < 0.15 and on_floor) else 0.0
+		ModelGLB.drive(_glb, speed, on_floor, vy, running, _glb_idle)
+		return
 	_t += delta
 	var moving := speed > 0.2 and on_floor
 	if moving:

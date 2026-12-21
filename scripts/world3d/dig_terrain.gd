@@ -27,7 +27,7 @@ var regions := {}                # regiones de 40x40 con cuevas ya generadas
 var wmat: ShaderMaterial
 var chunk_dug := {}              # Vector2i -> {Vector3i: true}
 var chunks := {}                 # Vector2i -> {mi, cs}
-var mat: StandardMaterial3D
+var mat: ShaderMaterial
 var focus: Node3D
 var _dst: SurfaceTool
 var _dcount := 0
@@ -37,10 +37,46 @@ var _qcenter := Vector2i(99999, 99999)
 var _queue: Array = []
 
 
+## Detalle de pasto procedural (ligero): moteado, vetas de hojas y manchas cálidas; se desvanece con la distancia.
+const TERRAIN_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec3 wp;
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	float fade = 1.0 - smoothstep(22.0, 50.0, length(VERTEX));
+	float speck = h21(floor(wp.xz * 7.0));
+	float blades = vn(vec2(wp.x * 16.0 + wp.z * 4.0, wp.z * 3.5));
+	float patch = vn(wp.xz * 0.4);
+	float detail = (speck - 0.5) * 0.24 + (blades - 0.5) * 0.34 + (patch - 0.5) * 0.28;
+	vec3 col = base * (1.0 + detail * fade);
+	col *= mix(vec3(1.0), vec3(1.10, 1.04, 0.84), patch * fade * 0.55);
+	ALBEDO = col;
+	ROUGHNESS = 0.95;
+}
+"""
+
+
 func setup(n: FastNoiseLite) -> void:
 	noise = n
-	mat = LP.vmat(0.95)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tsh := Shader.new()
+	tsh.code = TERRAIN_SHADER
+	mat = ShaderMaterial.new()
+	mat.shader = tsh
 	var wsh := Shader.new()
 	wsh.code = Liquids.WATER_SHADER
 	wmat = ShaderMaterial.new()

@@ -675,3 +675,110 @@ static func _make_round(greens: Array, bark: Color) -> LP.Builder:
 		var c: Color = greens[bl[4]]
 		b.add(LP.sphere(bl[3], 8, 5), LP.xf(Vector3(bl[0], bl[1], bl[2]), Vector3(0, bl[0] * 40.0, 0), Vector3(1.0, 0.82, 1.0)), c.lightened(float(int(bl[0] * 7.0 + bl[2] * 5.0) % 3) * 0.03))
 	return b
+
+# ---------------------------------------------------------------- detalles de la etapa 4
+static var _halo_tex: GradientTexture2D
+
+
+static func _halo_material() -> StandardMaterial3D:
+	if _halo_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.28), Color(1, 1, 1, 0.0)])
+		_halo_tex = GradientTexture2D.new()
+		_halo_tex.gradient = g
+		_halo_tex.fill = GradientTexture2D.FILL_RADIAL
+		_halo_tex.fill_from = Vector2(0.5, 0.5)
+		_halo_tex.fill_to = Vector2(1.0, 0.5)
+		_halo_tex.width = 64
+		_halo_tex.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = _halo_tex
+	m.albedo_color = Color(1.0, 0.78, 0.45, 0.85)
+	m.no_depth_test = false
+	m.disable_receive_shadows = true
+	return m
+
+
+## Halo luminoso falso (sin luz real, barato). Se agrupa en "halos" para atenuarlo de día.
+static func add_halo(parent: Node3D, pos: Vector3, size: float, color: Color = Color(1.0, 0.78, 0.45), grouped: bool = true) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := _halo_material()
+	m.albedo_color = Color(color.r, color.g, color.b, 0.85)
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if grouped:
+		mi.add_to_group("halos")
+	parent.add_child(mi)
+	return mi
+
+
+static func _lantern(b, em, pos: Vector3, chain: float) -> void:
+	b.add(LP.cyl(0.008, 0.008, chain, 4), LP.xf(pos + Vector3(0, 0.2 + chain * 0.5, 0)), Color(0.15, 0.12, 0.1))
+	b.add(LP.cyl(0.11, 0.08, 0.05, 6), LP.xf(pos + Vector3(0, 0.17, 0)), Color(0.2, 0.17, 0.14))
+	b.add(LP.cyl(0.12, 0.09, 0.05, 6), LP.xf(pos + Vector3(0, -0.15, 0)), Color(0.2, 0.17, 0.14))
+	em.add(LP.box(Vector3(0.13, 0.25, 0.13)), LP.xf(pos), Color(1.0, 0.84, 0.5))
+
+
+## Linternas colgantes, macetas con flores, enredaderas, rocas laterales y libros apilados.
+static func build_details(parent: Node3D) -> void:
+	var b := LP.Builder.new(true)
+	var em := LP.Builder.new(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	# linternas del porche y del interior
+	var lamps := [Vector3(-1.4, 2.25, 4.6), Vector3(1.4, 2.25, 4.6), Vector3(-3.1, 2.0, -2.2), Vector3(3.1, 2.0, 2.4)]
+	for lp in lamps:
+		_lantern(b, em, lp, 0.7 if lp.z < 3.5 else 0.35)
+		add_halo(parent, lp, 1.5)
+	add_halo(parent, Vector3(0, 2.25, 0.4), 2.0)
+	for fp in [Vector3(-1.9, 2.1, 9.0), Vector3(2.0, 2.1, 15.0), Vector3(-1.5, 2.1, 4.6)]:
+		add_halo(parent, fp, 1.8)
+	# macetas con flores bajo las ventanas del frente
+	for wx in [-2.2, 2.2]:
+		b.add(LP.box(Vector3(1.4, 0.2, 0.3)), LP.xf(Vector3(wx, 0.88, 3.28)), DARKWOOD)
+		b.add(LP.box(Vector3(1.3, 0.06, 0.22)), LP.xf(Vector3(wx, 0.99, 3.28)), Color(0.28, 0.5, 0.22))
+		for k in 7:
+			var fx := wx - 0.55 + float(k) * 0.18
+			var fc: Color = [Color(1.0, 0.5, 0.7), Color(1.0, 0.88, 0.35), Color(0.98, 0.98, 0.95), Color(0.75, 0.55, 1.0)][rng.randi() % 4]
+			b.add(LP.sphere(0.07, 6, 3), LP.xf(Vector3(fx, 1.07 + rng.randf() * 0.06, 3.3)), fc)
+		for k in 4:
+			b.add(LP.box(Vector3(0.05, 0.3 + rng.randf() * 0.2, 0.03)), LP.xf(Vector3(wx - 0.5 + float(k) * 0.33, 0.72, 3.4), Vector3(0, 0, rng.randf_range(-8, 8))), Color(0.3, 0.62, 0.28))
+	# enredaderas colgando del alero y de la fachada
+	for vx in [-3.3, -2.7, -1.2, 1.2, 2.8, 3.4]:
+		var vl := 0.5 + rng.randf() * 0.9
+		b.add(LP.box(Vector3(0.05, vl, 0.04)), LP.xf(Vector3(vx, 2.85 - vl * 0.5, 3.24)), Color(0.28, 0.58, 0.26))
+		for k in int(vl / 0.22):
+			var side := 1.0 if k % 2 == 0 else -1.0
+			b.add(LP.sphere(0.07, 6, 3), LP.xf(Vector3(vx + side * 0.06, 2.8 - float(k) * 0.22, 3.26), Vector3.ZERO, Vector3(1.0, 0.6, 0.4)), Color(0.4, 0.78, 0.34).lerp(Color(0.25, 0.6, 0.3), rng.randf()))
+	# rocas con musgo a los lados y detrás de la cabaña (ladera)
+	for rp in [Vector3(-6.2, 0, -3.2), Vector3(6.4, 0, -3.8), Vector3(-4.0, 0, -6.4), Vector3(4.6, 0, -6.8)]:
+		var sx := 2.0 + rng.randf() * 1.2
+		var sy := 2.2 + rng.randf() * 1.6
+		var sz := 1.8 + rng.randf() * 1.0
+		b.add(LP.box(Vector3(sx, sy, sz)), LP.xf(rp + Vector3(0, sy * 0.5 - 0.1, 0), Vector3(0, rng.randf_range(-25, 25), rng.randf_range(-4, 4))), STONE.lerp(STONE.darkened(0.25), rng.randf()))
+		b.add(LP.box(Vector3(sx * 0.7, sy * 0.6, sz * 0.7)), LP.xf(rp + Vector3(sx * 0.3, sy * 0.3, 0.3), Vector3(0, 18, 0)), STONE.darkened(0.12))
+		b.add(LP.box(Vector3(sx * 1.05, 0.22, sz * 1.05)), LP.xf(rp + Vector3(0, sy - 0.02, 0)), Color(0.34, 0.62, 0.26))
+		for k in 3:
+			var hx := rp.x + rng.randf_range(-sx * 0.4, sx * 0.4)
+			var hl := 0.6 + rng.randf() * 0.9
+			b.add(LP.box(Vector3(0.06, hl, 0.05)), LP.xf(Vector3(hx, sy - hl * 0.5, rp.z + sz * 0.5 + 0.02)), Color(0.3, 0.64, 0.28))
+		LP.box_collider(parent, rp + Vector3(0, sy * 0.5, 0), Vector3(sx, sy, sz))
+	# libros apilados junto a la estantería y sobre la repisa de la chimenea
+	var bk := [Color(0.62, 0.15, 0.2), Color(0.2, 0.32, 0.55), Color(0.25, 0.5, 0.32), Color(0.5, 0.3, 0.62), Color(0.78, 0.55, 0.2)]
+	for k in 5:
+		b.add(LP.box(Vector3(0.34 - float(k) * 0.02, 0.07, 0.24)), LP.xf(Vector3(-0.95, 0.04 + float(k) * 0.075, -2.5), Vector3(0, rng.randf_range(-15, 15), 0)), bk[k])
+	var shell := LP.mesh_instance(b.build(), LP.vmat(0.9, 0.1))
+	shell.name = "Etapa4Props"
+	parent.add_child(shell)
+	var glow := LP.mesh_instance(em.build(), LP.emissive(Color(1.0, 0.82, 0.5), 1.3))
+	glow.material_override = _vcolor_emissive()
+	glow.name = "Etapa4Glow"
+	parent.add_child(glow)

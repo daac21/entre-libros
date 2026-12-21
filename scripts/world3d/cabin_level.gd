@@ -40,6 +40,7 @@ var _door_shape: CollisionShape3D
 var _door_open := false
 var _door_poi: Node
 var _flicker: Array = []
+var _halo_t := 0.0
 var _pages: MultiMeshInstance3D
 var _page_seed: Array = []
 var _t := 0.0
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_door = cabin["door"]
 	_door_shape = cabin["door_shape"]
 	CabinBuilder.build_interior(self)
+	CabinBuilder.build_details(self)
 	var ext := CabinBuilder.build_exterior(self, noise)
 	_build_lights(ext["lights"])
 	_build_particles()
@@ -80,6 +82,7 @@ func _ready() -> void:
 	blocks.setup(terrain, player)
 	blocks.populate_trees(ext["trees"])
 	survival.setup(self, terrain, blocks)
+	survival.place_start_table()
 	var hunger := Hunger3D.new()
 	hunger.name = "Hunger"
 	add_child(hunger)
@@ -95,6 +98,10 @@ func _ready() -> void:
 	add_child(health)
 	health.setup(player, survival)
 	survival.health = health
+	var hud3 := Hud3D.new()
+	hud3.name = "Hud3D"
+	add_child(hud3)
+	hud3.setup(survival, health, hunger)
 	var combat := Combat3D.new()
 	combat.name = "Combat"
 	add_child(combat)
@@ -133,6 +140,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_halo_t -= delta
+	if _halo_t <= 0.0:
+		_halo_t = 0.5
+		var hv := clampf(0.35 + daynight.night_amount * 0.9, 0.0, 1.0)
+		for hn in get_tree().get_nodes_in_group("halos"):
+			(hn as MeshInstance3D).transparency = 1.0 - hv
 	for f in _flicker:
 		f.light_energy = f.get_meta("base") * (0.85 + sin(_t * 11.0) * 0.08 + sin(_t * 23.0 + f.get_meta("ph")) * 0.07)
 	if _pages:
@@ -210,26 +223,31 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.78
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.88
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 5.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.8
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.9
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 0.85
+	env.glow_hdr_scale = 2.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.78, 0.60, 0.70)
-	env.fog_density = 0.0062
+	env.fog_light_color = Color(0.95, 0.78, 0.62)
+	env.fog_density = 0.0045
+	env.fog_sun_scatter = 0.3
+	env.fog_aerial_perspective = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.32
+	env.adjustment_contrast = 1.1
+	env.adjustment_brightness = 1.03
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-26.0, -38.0, 0.0)
-	sun.light_color = Color(1.0, 0.82, 0.62)
-	sun.light_energy = 0.95
+	sun.light_color = Color(1.0, 0.86, 0.66)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -245,6 +263,30 @@ func _build_environment() -> void:
 	daynight.name = "DayNight"
 	add_child(daynight)
 	daynight.setup(sun, fill, env, sky_mat)
+	_build_vignette()
+
+
+## Viñeta cálida muy suave en los bordes (un solo cuadro de pantalla, casi sin costo).
+func _build_vignette() -> void:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(0.3, 0.12, 0.05, 0.0), Color(0.3, 0.12, 0.05, 0.0), Color(0.25, 0.1, 0.06, 0.38)])
+	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 128
+	tex.height = 128
+	var vl := CanvasLayer.new()
+	vl.layer = 1
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vl.add_child(tr)
+	add_child(vl)
 
 
 func _build_lights(list: Array) -> void:
@@ -433,13 +475,6 @@ func _build_ui() -> void:
 	var hud := CanvasLayer.new()
 	hud.layer = 5
 	add_child(hud)
-	var name_lbl := Label.new()
-	name_lbl.text = "La Cabaña del Libro  ·  Mundo 3D"
-	name_lbl.position = Vector2(24, 16)
-	name_lbl.add_theme_font_size_override("font_size", 24)
-	name_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	name_lbl.add_theme_constant_override("outline_size", 8)
-	hud.add_child(name_lbl)
 	hint_label = Label.new()
 	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint_label.offset_left = -520

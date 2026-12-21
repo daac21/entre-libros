@@ -36,10 +36,12 @@ const FREEZER := 21
 const OVEN := 22
 const STOVE := 23
 const PREP := 24
+const FURNACE := 25
+const ANVIL := 26
 const FARM_H := 0.9
 
 # ¿tapa las caras vecinas?
-const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false]
+const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false]
 const CS := 16
 const AO_LV := [0.5, 0.7, 0.86, 1.0]
 const FN := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
@@ -249,7 +251,7 @@ func drop_of(id: int) -> String:
 			return "ventana"
 		TORCH:
 			return "antorcha"
-		FRIDGE, FREEZER, OVEN, STOVE, PREP:
+		FRIDGE, FREEZER, OVEN, STOVE, PREP, FURNACE, ANVIL:
 			return "piedra"
 		DIRT, FARM:
 			return "tierra"
@@ -277,6 +279,10 @@ func drop_of(id: int) -> String:
 			return "estufa"
 		PREP:
 			return "mesa_prep"
+		FURNACE:
+			return "fundicion"
+		ANVIL:
+			return "yunque"
 		LEAVES:
 			var r := _rng.randf()
 			if r < 0.4:
@@ -688,7 +694,7 @@ func _emit_block(p: Vector3i) -> void:
 			_emit_plant(p, param)
 		FARM:
 			_emit_farm(p, param)
-		FRIDGE, FREEZER, OVEN, STOVE, PREP:
+		FRIDGE, FREEZER, OVEN, STOVE, PREP, FURNACE, ANVIL:
 			_emit_appliance(p, id, param)
 		CROP:
 			_emit_crop(p, param)
@@ -734,6 +740,34 @@ func _emit_cube(p: Vector3i, id: int, param: int) -> void:
 			_has_c = true
 		else:
 			_has_s = true
+	# enredaderas colgantes bajo las hojas y pegadas a los lados de la roca
+	if id == LEAVES or id == STONE:
+		var hv := ((p.x * 73856093) ^ (p.y * 19349663) ^ (p.z * 83492791)) & 255
+		if id == LEAVES and hv < 70 and not OCC[get_id(p + Vector3i(0, -1, 0))]:
+			var ln := 1.0
+			if hv < 28 and not OCC[get_id(p + Vector3i(0, -2, 0))]:
+				ln = 2.0
+			var lt := Color(tint.r * 0.9 * j, tint.g * 1.05 * j, tint.b * 0.8 * j, 1.0)
+			_emit_cross(p, Atlas.VINE, 0.5 + (float(hv & 7) / 7.0 - 0.5) * 0.3, 0.5 + (float((hv >> 3) & 7) / 7.0 - 0.5) * 0.3, 0.42, ln, lt, false, -ln + 0.12)
+		elif id == STONE and hv < 22 and param == 0:
+			var side := hv % 4
+			var sn: Vector3i = FN[side]
+			if not OCC[get_id(p + sn)]:
+				_emit_wall_vine(p, side, 1.0 + float(hv % 2))
+
+
+## Enredadera pegada a la cara lateral de un bloque (cae desde su borde superior).
+func _emit_wall_vine(p: Vector3i, side: int, ln: float) -> void:
+	_has_c = true
+	var n: Vector3i = FN[side]
+	var u: Vector3i = FU[side]
+	var o := Vector3(p) + Vector3(0.5, 0.5, 0.5) + Vector3(n) * 0.53
+	var uu := Vector3(u) * 0.46
+	var top := Vector3(0, 0.5, 0)
+	var bot := Vector3(0, 0.5 - ln, 0)
+	var uv := [Atlas.uv(Atlas.VINE, 0, 1), Atlas.uv(Atlas.VINE, 1, 1), Atlas.uv(Atlas.VINE, 1, 0), Atlas.uv(Atlas.VINE, 0, 0)]
+	var cw := Color(0.55, 0.95, 0.45, 1.0)
+	Atlas.quad(_st_c, [o - uu + bot, o + uu + bot, o + uu + top, o - uu + top], Vector3(n), uv, [cw, cw, cw, cw], false, _col_l)
 
 
 func _tile_for(id: int, f: int, param: int = 0) -> int:
@@ -889,6 +923,16 @@ func _emit_appliance(p: Vector3i, id: int, param: int) -> void:
 			hi = Vector3(0.96, 0.9, 0.96)
 			ft = Atlas.OVEN_FRONT
 			top = Atlas.STOVE_TOP
+		FURNACE:
+			lo = Vector3(0.02, 0.0, 0.02)
+			hi = Vector3(0.98, 1.0, 0.98)
+			ft = Atlas.OVEN_FRONT
+			top = Atlas.COBBLE
+			side = Atlas.COBBLE
+		ANVIL:
+			_emit_box_t(p, Vector3(0.3, 0.0, 0.3), Vector3(0.7, 0.35, 0.7), [Atlas.METAL, Atlas.METAL, Atlas.METAL, Atlas.METAL, Atlas.METAL, Atlas.METAL])
+			lo = Vector3(0.08, 0.35, 0.2)
+			hi = Vector3(0.92, 0.75, 0.8)
 		PREP:
 			lo = Vector3(0.0, 0.0, 0.04)
 			hi = Vector3(1.0, 0.9, 0.96)

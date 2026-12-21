@@ -5,6 +5,7 @@ extends Node3D
 ## Frente = -Z. Origen en los pies. animate() mueve brazos, piernas, pelo y parpadeo.
 
 const LP := preload("res://scripts/world3d/lowpoly.gd")
+const ModelGLB := preload("res://scripts/world3d/model_glb.gd")
 const GearDB := preload("res://scripts/world3d/gear_db.gd")
 
 const SKIN := Color(0.93, 0.72, 0.58)
@@ -32,8 +33,14 @@ var _was_air := false
 var _armor_nodes: Array = []
 
 
+var _glb: Dictionary = {}
+var _glb_idle := 0.0
+
+
 func _ready() -> void:
-	_build()
+	_glb = ModelGLB.attach(self, "res://assets/models/juli")
+	if _glb.is_empty():
+		_build()
 
 
 func _part(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, rim: float = 0.25) -> MeshInstance3D:
@@ -156,6 +163,10 @@ func set_armor(eq: Dictionary) -> void:
 
 
 func animate(delta: float, speed: float, on_floor: bool, vy: float, running: bool) -> void:
+	if not _glb.is_empty():
+		_glb_idle = _glb_idle + delta if (speed < 0.15 and on_floor) else 0.0
+		ModelGLB.drive(_glb, speed, on_floor, vy, running, _glb_idle)
+		return
 	_t += delta
 	var moving := speed > 0.25 and on_floor
 	if moving:

@@ -1,5 +1,6 @@
 extends Node3D
 const CabinBuilder := preload("res://scripts/world3d/cabin_builder.gd")
+const LP := preload("res://scripts/world3d/lowpoly.gd")
 # Lago de agua + foso de lava alrededor de la isla. Todo procedural (shaders), sin texturas.
 
 const LAVA_SHADER := """
@@ -118,6 +119,35 @@ var _cool := 0.0
 var _wade := 0.0
 
 
+const FALL_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix;
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+	float t = TIME;
+	float s1 = vn(vec2(UV.x * 10.0, UV.y * 5.0 - t * 3.2));
+	float s2 = vn(vec2(UV.x * 21.0 + 3.0, UV.y * 9.0 - t * 4.6));
+	float s = s1 * 0.6 + s2 * 0.4;
+	vec3 col = mix(vec3(0.42, 0.78, 0.92), vec3(1.0, 1.0, 1.0), smoothstep(0.35, 0.85, s));
+	float side = smoothstep(0.0, 0.14, UV.x) * smoothstep(1.0, 0.86, UV.x);
+	float foam = smoothstep(0.86, 1.0, UV.y);
+	col = mix(col, vec3(1.0), foam * 0.8);
+	ALBEDO = col;
+	ALPHA = clamp((0.5 + 0.4 * s) * side * smoothstep(0.0, 0.05, UV.y), 0.0, 0.92);
+}
+"""
+
+
 func setup(p: CharacterBody3D, surv: Node) -> void:
 	player = p
 	survival = surv
@@ -125,6 +155,7 @@ func setup(p: CharacterBody3D, surv: Node) -> void:
 	_run0 = p.run_speed
 	_build_lava()
 	_build_water()
+	_build_waterfall()
 
 
 func _build_lava() -> void:
@@ -247,3 +278,51 @@ func _physics_process(delta: float) -> void:
 	_wade = move_toward(_wade, 1.0 if wading else 0.0, delta * 4.0)
 	var f := lerpf(1.0, 0.55, _wade)
 	player.speed_mods["agua"] = f
+
+
+## Cascada: acantilado de roca al oeste del lago + lámina de agua animada + bruma (sin partículas).
+func _build_waterfall() -> void:
+	var c := CabinBuilder.LAKE_C
+	var ex := c.x
+	while CabinBuilder.lake_dist(ex, c.y) < 1.0 and ex > c.x - 20.0:
+		ex -= 0.1
+	var face := ex + 0.2
+	var wy := CabinBuilder.WATER_Y
+	var top := 5.2
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 55
+	var b := LP.Builder.new(true)
+	var stone := Color(0.56, 0.56, 0.62)
+	for k in 5:
+		var zc := c.y - 4.0 + float(k) * 2.0
+		var hh := top + rng.randf_range(-0.6, 1.2) if absf(zc - c.y) > 1.5 else top - 0.4
+		var wdt := 3.6 + rng.randf() * 1.2
+		b.add(LP.box(Vector3(wdt, hh - wy + 1.0, 2.1)), LP.xf(Vector3(face - wdt * 0.5 + 0.0, wy - 1.0 + (hh - wy + 1.0) * 0.5, zc)), stone.lerp(stone.darkened(0.3), rng.randf()))
+		b.add(LP.box(Vector3(wdt * 1.04, 0.24, 2.15)), LP.xf(Vector3(face - wdt * 0.5, hh + 0.02, zc)), Color(0.34, 0.62, 0.26))
+		if absf(zc - c.y) > 1.5:
+			for qi in 3:
+				var vl := 0.8 + rng.randf() * 1.6
+				b.add(LP.box(Vector3(0.05, vl, 0.06)), LP.xf(Vector3(face + 0.03, hh - vl * 0.5, zc - 0.8 + float(qi) * 0.8), Vector3.ZERO), Color(0.3, 0.64, 0.28))
+	var cliff := LP.mesh_instance(b.build(), LP.vmat(0.95))
+	cliff.name = "Acantilado"
+	add_child(cliff)
+	LP.box_collider(self, Vector3(face - 2.1, (top + wy) * 0.5, c.y), Vector3(4.2, top - wy + 1.0, 10.0))
+	# lámina de agua que cae
+	var q := QuadMesh.new()
+	q.size = Vector2(1.9, top - 0.4 - wy)
+	var sh := Shader.new()
+	sh.code = FALL_SHADER
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	var fall := MeshInstance3D.new()
+	fall.mesh = q
+	fall.material_override = sm
+	fall.position = Vector3(face + 0.06, wy + (top - 0.4 - wy) * 0.5, c.y)
+	fall.rotation_degrees = Vector3(0, 90, 0)
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fall.name = "Cascada"
+	add_child(fall)
+	# bruma al pie
+	for k in 3:
+		var mist := CabinBuilder.add_halo(self, Vector3(face + 0.5 + float(k) * 0.5, wy + 0.5 + float(k) * 0.25, c.y + (float(k) - 1.0) * 0.5), 2.6, Color(0.8, 0.95, 1.0), false)
+		mist.set_meta("mist", true)

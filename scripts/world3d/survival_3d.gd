@@ -18,7 +18,7 @@ var RECIPES := [
 	{"id": "antorcha", "gives": 4, "need": {"vara": 1, "carbon": 1}},
 	{"id": "cofre", "gives": 1, "need": {"tablon": 8, "pigmento": 4}},
 	{"id": "pigmento", "gives": 2, "need": {"flor_rosa": 1}},
-	{"id": "camino", "gives": 4, "need": {"piedra": 2}},
+	{"id": "camino", "gives": 4, "need": {"piedra": 1, "grava": 2}},
 	{"id": "puente", "gives": 4, "need": {"tablon": 3, "vara": 2}},
 	{"id": "mesa", "gives": 1, "need": {"tablon": 4}},
 	{"id": "puerta", "gives": 1, "need": {"tablon": 6}},
@@ -42,16 +42,18 @@ var RECIPES := [
 const ItemDB := preload("res://scripts/world3d/item_db.gd")
 const GearDB := preload("res://scripts/world3d/gear_db.gd")
 const InvUI := preload("res://scripts/world3d/inventory_ui_3d.gd")
+const RecipeDB := preload("res://scripts/world3d/recipe_db.gd")
+const BookUI := preload("res://scripts/world3d/recipe_book_ui.gd")
 const NAMES := {"tronco": "Tronco", "tablon": "Tablón", "vara": "Vara", "semilla": "Semilla", "piedra": "Piedra",
 	"tierra": "Tierra", "carbon": "Carbón", "cobre": "Cobre", "diamante": "Diamante", "rampa": "Rampa de techo",
 	"ventana": "Ventana", "antorcha": "Antorcha", "pigmento": "Pigmento rosa", "cofre": "Cofre rosa", "flor_rosa": "Flor rosa", "flor_amarilla": "Flor amarilla",
 	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
 const PLACEABLE := ["tronco", "tablon", "piedra", "tierra", "rampa", "ventana", "antorcha", "semilla", "cofre",
-	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep"]
+	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque"]
 const FLOWER_ITEMS := ["flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
 const ITEM_BLOCK := {"tronco": BW.LOG, "tablon": BW.PLANK, "piedra": BW.STONE, "tierra": BW.DIRT,
 	"rampa": BW.RAMP, "ventana": BW.GLASS, "antorcha": BW.TORCH, "cofre": BW.CHEST, "camino": BW.PATH, "puente": BW.BRIDGE, "mesa": BW.TABLE,
-	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP}
+	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP, "fundicion": BW.FURNACE, "yunque": BW.ANVIL}
 const DROP_COLOR := {"tronco": Color(0.45, 0.3, 0.17), "tablon": Color(0.75, 0.55, 0.32), "piedra": Color(0.55, 0.56, 0.62),
 	"tierra": Color(0.5, 0.34, 0.21), "carbon": Color(0.15, 0.15, 0.17), "cobre": Color(0.8, 0.46, 0.25),
 	"diamante": Color(0.4, 0.92, 0.95), "rampa": Color(0.4, 0.36, 0.66), "ventana": Color(0.7, 0.88, 0.98),
@@ -105,6 +107,8 @@ var chests := {}          # Vector3i -> {item: cantidad}
 var chest_cell := Vector3i.ZERO
 var chest_open := false
 var station_open := false
+var book_open := false
+var book
 var station_kind := ""
 var station_panel: PanelContainer
 var station_list: VBoxContainer
@@ -159,6 +163,12 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	for aid in Kitchen.COSTS.keys():
 		RECIPES.append({"id": aid, "gives": 1, "need": Kitchen.COSTS[aid]})
 	RECIPES.append({"id": "abono", "gives": 2, "need": {"comida_podrida": 2}})
+	RECIPES.append({"id": "arena", "gives": 2, "need": {"grava": 2}})
+	for rr in RECIPES:
+		if RecipeDB.discover_item(rr) != "":
+			rr["locked"] = true
+	RECIPES.append({"id": "fundicion", "gives": 1, "need": {"piedra": 16, "arcilla": 6, "carbon": 4}})
+	RECIPES.append({"id": "yunque", "gives": 1, "need": {"lingote_hierro": 6, "piedra": 4, "tablon": 2}})
 	player = lvl.player
 	rig = lvl.rig
 	player.floor_max_angle = deg_to_rad(52.0)   # para subir las rampas de techo
@@ -172,7 +182,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -394,7 +404,7 @@ func _on_tap(pos: Vector2) -> void:
 			return
 		if id == BW.TABLE:
 			_cancel_ghost()
-			_toggle_panel()
+			_open_book("mesa")
 			return
 		if id == BW.DOOR:
 			_cancel_ghost()
@@ -503,7 +513,7 @@ func _update_progress() -> void:
 	if not holding or target.is_empty():
 		prog_bar.visible = false
 		return
-	var world := terrain.block_center(target["voxel"]) if target["type"] == "voxel" else Vector3(target["cell"]) + Vector3(0.5, 0.5, 0.5)
+	var world: Vector3 = terrain.block_center(target["voxel"]) if target["type"] == "voxel" else Vector3(target["cell"]) + Vector3(0.5, 0.5, 0.5)
 	var cam: Camera3D = rig.camera()
 	if cam.is_position_behind(world):
 		prog_bar.visible = false
@@ -623,7 +633,7 @@ func _hit_cell(c: Vector3i) -> void:
 			bc = Color(0.7, 0.88, 0.98)
 		BW.CHEST:
 			bc = Color(0.93, 0.46, 0.66)
-		BW.FRIDGE, BW.FREEZER, BW.OVEN, BW.STOVE:
+		BW.FRIDGE, BW.FREEZER, BW.OVEN, BW.STOVE, BW.FURNACE, BW.ANVIL:
 			bc = Color(0.8, 0.82, 0.86)
 		BW.PREP:
 			bc = Color(0.75, 0.55, 0.35)
@@ -803,7 +813,7 @@ func _place_with(tgt: Dictionary) -> bool:
 	var param := 0
 	if id == BW.FLOWER:
 		param = FLOWER_ITEMS.find(sel)
-	if id == BW.FRIDGE or id == BW.FREEZER or id == BW.OVEN or id == BW.STOVE or id == BW.PREP:
+	if id == BW.FRIDGE or id == BW.FREEZER or id == BW.OVEN or id == BW.STOVE or id == BW.PREP or id == BW.FURNACE or id == BW.ANVIL:
 		var f3 := _facing()
 		if absf(f3.x) > absf(f3.z):
 			param = 2 if f3.x < 0.0 else 3
@@ -821,6 +831,8 @@ func _place_with(tgt: Dictionary) -> bool:
 		_toast("Puesto · tócalo para guardar comida")
 	elif id == BW.OVEN or id == BW.STOVE or id == BW.PREP:
 		_toast("Puesto · tócalo para cocinar")
+	elif id == BW.FURNACE or id == BW.ANVIL:
+		_toast("Puesto · tócalo para ver sus recetas")
 	inv[sel] -= 1
 	_after_place()
 	return true
@@ -1013,6 +1025,12 @@ func _update_drops(delta: float) -> void:
 		if d["t"] > 0.0:
 			continue
 		var dist := n.global_position.distance_to(chest)
+		if dist < 1.7 and not has_room_for(str(d["kind"])):
+			_full_toast_t -= delta
+			if dist < 1.0 and _full_toast_t <= 0.0:
+				_full_toast_t = 2.5
+				_toast("Sin espacio: libera un hueco")
+			continue
 		if dist < 1.7:
 			n.global_position = n.global_position.move_toward(chest, 7.0 * delta)
 			if dist < 0.5:
@@ -1045,6 +1063,50 @@ func _burst(pos: Vector3, color: Color) -> void:
 	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 
+# ---------------------------------------------------------------- espacio (pilas de 64)
+const STACK := 64
+const CAP_INV := 36
+const CAP_CHEST := 27
+var _full_toast_t := 0.0
+
+
+func slots_used(d: Dictionary) -> int:
+	var n := 0
+	for k in d.keys():
+		var v := int(d[k])
+		if v > 0:
+			n += ceili(float(v) / float(STACK))
+	return n
+
+
+## Cuántas unidades de k caben todavía en el almacén d (límite cap casillas).
+func fit_amount(d: Dictionary, k: String, want: int, cap: int) -> int:
+	var cur := int(d.get(k, 0))
+	var others := slots_used(d) - ceili(float(cur) / float(STACK))
+	var allowed := (cap - others) * STACK - cur
+	return clampi(allowed, 0, want)
+
+
+func has_room_for(id: String, n: int = 1) -> bool:
+	return fit_amount(inv, id, n, CAP_INV) >= n
+
+
+## ¿Cabe el resultado de la receta una vez gastados los materiales?
+func recipe_fits(r: Dictionary) -> bool:
+	if r.get("tool", false) or not r.has("gives"):
+		return true
+	var tmp := inv.duplicate()
+	for k in r["need"].keys():
+		tmp[k] = int(tmp.get(k, 0)) - int(r["need"][k])
+		if int(tmp[k]) <= 0:
+			tmp.erase(k)
+	return fit_amount(tmp, str(r["id"]), int(r["gives"]), CAP_INV) >= int(r["gives"])
+
+
+func inv_slots_text() -> String:
+	return "%d / %d" % [slots_used(inv), CAP_INV]
+
+
 # ---------------------------------------------------------------- fabricar
 func _can_craft(r: Dictionary) -> bool:
 	if r.get("tool", false) and tools[r["id"]]:
@@ -1057,9 +1119,15 @@ func _can_craft(r: Dictionary) -> bool:
 	return true
 
 
-func _craft(id: String) -> void:
+func _craft(id: String, station: String = "") -> void:
 	for r in RECIPES:
+		if r["id"] == id and RecipeDB.station_of(r) != station:
+			_toast("Se fabrica en: " + RecipeDB.title_of(RecipeDB.station_of(r)))
+			return
 		if r["id"] == id and _can_craft(r):
+			if not recipe_fits(r):
+				_toast("Sin espacio en tu barra")
+				return
 			for k in r["need"].keys():
 				inv[k] = int(inv.get(k, 0)) - r["need"][k]
 			if r.get("tool", false):
@@ -1153,6 +1221,9 @@ func _update_armor_visual() -> void:
 
 
 func _toggle_panel() -> void:
+	if book_open:
+		close_book()
+		return
 	if chest_open:
 		_close_chest()
 		return
@@ -1178,6 +1249,7 @@ func _refresh() -> void:
 		return
 	inv_label.visible = false
 	tool_label.visible = false
+	_check_discoveries()
 	invui.sync()
 	if sel != invui.current_id():
 		if sel != "" and invui.owned(sel):
@@ -1192,14 +1264,14 @@ func _refresh() -> void:
 		return
 	for c in panel_list.get_children():
 		c.queue_free()
-	panel_title.text = "Inventario" if tab == "Inventario" else "Inventario · " + tab
+	panel_title.text = ("Espacio extra  %s" % inv_slots_text()) if tab == "Inventario" else "Espacio · " + tab
 	for t in tab_btns.keys():
 		tab_btns[t].modulate = Color(1.0, 0.9, 0.4) if t == tab else Color.WHITE
 	match tab:
 		"Inventario":
 			invui.fill_panel(panel_list)
 		"Equipo":
-			_fill_recipes(false, true)
+			_fill_equipment()
 		"Fabricar":
 			_fill_recipes(false)
 		"Recetas":
@@ -1218,6 +1290,37 @@ func _refresh() -> void:
 	eat_btn.visible = sel != "" and ItemDB.is_food(sel) and int(inv.get(sel, 0)) > 0 and not panel_open
 	if eat_btn.visible:
 		eat_btn.text = "Comer " + _iname(sel)
+
+
+func _fill_equipment() -> void:
+	var any := false
+	for t in tools.keys():
+		if not tools[t] or not GearDB.is_armor(str(t)):
+			continue
+		any = true
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var l := Label.new()
+		var on: bool = equipped.get(GearDB.type_of(str(t)), "") == t
+		l.text = "%s%s" % [_iname(str(t)), "  (puesta)" if on else ""]
+		l.custom_minimum_size = Vector2(380, 0)
+		l.add_theme_font_size_override("font_size", 20)
+		row.add_child(l)
+		var b := Button.new()
+		b.text = "Quitar" if on else "Ponerse"
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 19)
+		if on:
+			b.pressed.connect(unequip.bind(GearDB.type_of(str(t))))
+		else:
+			b.pressed.connect(equip.bind(str(t)))
+		row.add_child(b)
+		panel_list.add_child(row)
+	if not any:
+		var e := Label.new()
+		e.text = "Aún no tienes armadura. Se forja en la Mesa o el Yunque."
+		e.add_theme_font_size_override("font_size", 20)
+		panel_list.add_child(e)
 
 
 func _fill_items() -> void:
@@ -1254,6 +1357,11 @@ func _fill_items() -> void:
 
 
 func _fill_recipes(info_only: bool, gear_only: bool = false) -> void:
+	var hint := Label.new()
+	hint.text = "Fabrica tocando una estación del mundo:\nMesa de trabajo, Horno de fundición o Yunque de herrero."
+	hint.add_theme_font_size_override("font_size", 20)
+	panel_list.add_child(hint)
+	return
 	var last_tier := ""
 	for r in RECIPES:
 		if not _recipe_open(r):
@@ -1328,6 +1436,12 @@ func _use_block(cell: Vector3i, id: int) -> bool:
 	if id == BW.PREP:
 		_open_station("mesa_prep")
 		return true
+	if id == BW.FURNACE:
+		_open_book("fundicion")
+		return true
+	if id == BW.ANVIL:
+		_open_book("yunque")
+		return true
 	return false
 
 
@@ -1341,6 +1455,35 @@ func _open_station(kind: String) -> void:
 	player.control_enabled = false
 	level.touch.hide_controls()
 	_refresh_station()
+
+
+func _open_book(st: String) -> void:
+	if level._busy or book_open or station_open or chest_open:
+		return
+	book_open = true
+	panel_open = true
+	player.control_enabled = false
+	level.touch.hide_controls()
+	book.open(st)
+
+
+func close_book() -> void:
+	if not book_open:
+		return
+	book_open = false
+	panel_open = false
+	book.visible = false
+	player.control_enabled = true
+	level.touch.show_controls()
+	_refresh()
+
+
+## Pone la Mesa de trabajo junto a la cabaña la primera vez (rompe el círculo tablón ↔ mesa).
+func place_start_table() -> void:
+	var c := Vector3i(3, 0, 13)
+	c.y = terrain.column_top(c.x, c.z)
+	if blocks.get_id(c) == 0:
+		blocks.set_block(c, BW.TABLE, 0)
 
 
 func _close_station() -> void:
@@ -1432,6 +1575,11 @@ func _move_item(k: String, amount: int, to_chest: bool) -> void:
 	var n: int = mini(amount, int(from.get(k, 0)))
 	if n <= 0:
 		return
+	var fitted := fit_amount(dest, k, n, CAP_CHEST if to_chest else CAP_INV)
+	if fitted <= 0:
+		_toast("Sin espacio: no se mueve nada")
+		return
+	n = fitted
 	from[k] = int(from.get(k, 0)) - n
 	if int(from[k]) <= 0:
 		from.erase(k)
@@ -1468,7 +1616,7 @@ func _refresh_chest() -> void:
 		c.queue_free()
 	var store: Dictionary = chests.get(chest_cell, {})
 	var h1 := Label.new()
-	h1.text = "— Inventario (guardar) —"
+	h1.text = "— Tu barra %s (guardar) —" % inv_slots_text()
 	h1.add_theme_font_size_override("font_size", 20)
 	chest_list.add_child(h1)
 	var any := false
@@ -1484,7 +1632,7 @@ func _refresh_chest() -> void:
 		e1.text = "(vacía)"
 		chest_list.add_child(e1)
 	var h2 := Label.new()
-	h2.text = "— " + chest_title.text.get_slice(" ·", 0) + " (sacar) —"
+	h2.text = "— %s %d / %d (sacar) —" % [chest_title.text.get_slice(" ·", 0), slots_used(store), CAP_CHEST]
 	h2.add_theme_font_size_override("font_size", 20)
 	chest_list.add_child(h2)
 	any = false
@@ -1540,6 +1688,19 @@ func _all_items() -> Array:
 
 func _recipe_open(r: Dictionary) -> bool:
 	return not r.get("locked", false) or unlocked.has(r["id"])
+
+
+## Descubre recetas cuando el jugador consigue el objeto clave (ver RecipeDB.DISCOVER).
+func _check_discoveries() -> void:
+	for r in RECIPES:
+		if not r.get("locked", false) or unlocked.has(r["id"]):
+			continue
+		var key := RecipeDB.discover_item(r)
+		if key != "" and (int(inv.get(key, 0)) > 0 or bool(tools.get(key, false))):
+			unlocked[r["id"]] = true
+			_toast("Receta nueva: " + _iname(str(r["id"])))
+		elif bool(tools.get(str(r["id"]), false)) or int(inv.get(str(r["id"]), 0)) > 0:
+			unlocked[r["id"]] = true
 
 
 func unlock(id: String) -> void:
@@ -1625,7 +1786,13 @@ func _build_hud() -> void:
 	add_child(invui)
 	invui.setup(self)
 	hotbar = invui.build_hotbar(hud)
-	bag_btn = _top_button("Inventario", -340, -170, _toggle_panel)
+	bag_btn = _top_button("Más espacio ▲", -340, -170, _toggle_panel)
+	bag_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bag_btn.offset_left = -95
+	bag_btn.offset_right = 95
+	bag_btn.offset_top = -138
+	bag_btn.offset_bottom = -92
+	bag_btn.add_theme_font_size_override("font_size", 20)
 	bag_btn.theme = invui.theme
 	hud.add_child(bag_btn)
 	candy_btn = _top_button("Candy: Ven", -640, -460, _toggle_candy)
@@ -1649,15 +1816,15 @@ func _build_hud() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel_title = Label.new()
-	panel_title.text = "Inventario"
+	panel_title.text = "Espacio extra"
 	panel_title.add_theme_font_size_override("font_size", 28)
 	box.add_child(panel_title)
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 4)
-	for t in ["Inventario", "Equipo"] + ItemDB.CATS:
+	for t in ["Inventario", "Equipo"] + ItemDB.CATS.filter(func(c): return c != "Fabricar" and c != "Recetas"):
 		var tb := Button.new()
-		tb.text = t
+		tb.text = "Espacio" if t == "Inventario" else t
 		tb.focus_mode = Control.FOCUS_NONE
 		tb.add_theme_font_size_override("font_size", 18)
 		tb.pressed.connect(_set_tab.bind(t))
@@ -1705,6 +1872,10 @@ func _build_hud() -> void:
 	cbox.add_child(cclose)
 	chest_panel.add_child(cbox)
 	hud.add_child(chest_panel)
+	book = BookUI.new()
+	book.name = "RecipeBook"
+	hud.add_child(book)
+	book.setup(self)
 	station_panel = PanelContainer.new()
 	station_panel.set_anchors_preset(Control.PRESET_CENTER)
 	station_panel.offset_left = -330

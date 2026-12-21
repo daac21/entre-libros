@@ -379,7 +379,7 @@ func fill_panel(list: VBoxContainer) -> void:
 	list.add_child(h1)
 	list.add_child(_grid(0, HOT))
 	var h2 := Label.new()
-	h2.text = "Inventario"
+	h2.text = "Espacio extra"
 	h2.add_theme_font_size_override("font_size", 17)
 	list.add_child(h2)
 	list.add_child(_grid(HOT, slots.size()))

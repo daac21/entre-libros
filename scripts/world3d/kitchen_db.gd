@@ -5,7 +5,7 @@ extends RefCounted
 # Costo de fabricar cada electrodoméstico (objeto: {material: cantidad}).
 const COSTS := {
 	"refrigerador": {"lingote_hierro": 8, "cuarzo": 4, "tronco": 12, "cobre": 4, "vidrio_claro": 2, "cable_cobre": 3},
-	"congelador": {"lingote_hierro": 10, "cuarzo": 6, "tronco": 8, "cobre": 6, "vidrio_claro": 2, "cable_cobre": 4},
+	"congelador": {"lingote_hierro": 10, "hielo": 4, "cuarzo": 6, "tronco": 8, "cobre": 6, "vidrio_claro": 2, "cable_cobre": 4},
 	"horno": {"piedra": 20, "lingote_hierro": 4, "vidrio_claro": 2, "cable_cobre": 2, "carbon": 6},
 	"estufa": {"piedra": 12, "lingote_hierro": 5, "carbon": 8, "cobre": 2, "cable_cobre": 1},
 	"mesa_prep": {"tablon": 10, "lingote_hierro": 2, "cuarzo": 2},
