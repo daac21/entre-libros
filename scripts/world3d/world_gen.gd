@@ -100,6 +100,13 @@ static func _ravine(x: float, z: float, hh: float, m: float) -> float:
 	return lerpf(hh, maxf(hh - depth, 0.4), w)
 
 
+## 0 = tierra firme · 1 = centro de un río (cauce que serpentea; poco en montañas)
+static func river(x: float, z: float) -> float:
+	_ensure()
+	var rf := 1.0 - smoothstep(0.03, 0.10, absf(_nrv.get_noise_2d(x, z)))
+	return rf * (1.0 - mount(x, z) * 0.85)
+
+
 static func height(x: float, z: float, n: FastNoiseLite) -> float:
 	var ih := CabinBuilder.terrain_height(x, z, n)
 	var b := blend(x, z)
