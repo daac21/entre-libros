@@ -112,14 +112,14 @@ func _input(event: InputEvent) -> void:
 					Input.action_press(b["action"])
 					_overlay.queue_redraw()
 					return
-			if p.x < s.x * 0.42 and p.y > s.y * 0.3 and _joy_idx == -1:
+			if p.x < s.x * 0.30 and p.y > s.y * 0.5 and _joy_idx == -1:
 				_joy_idx = event.index
 				_joy_origin = p
 				_joy_pos = p
 				_overlay.queue_redraw()
 			elif p.y < 90.0 and p.x > s.x - 1000.0:
 				pass  # botones del HUD
-			elif _look_idx == -1 and p.x >= s.x * 0.42:
+			elif _look_idx == -1:
 				_look_idx = event.index
 				_look_start = p
 				_look_pos = p

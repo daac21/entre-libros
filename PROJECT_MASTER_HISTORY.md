@@ -93,6 +93,8 @@ Objetivo: acercar el 3D a la imagen de referencia (luz cálida, HUD, cabaña con
 - 2026-12-20: Etapa 6 (HUD con retrato y objetivo) entregada, pendiente de prueba.
 - 2026-12-20: Fabricación Parte 1 (estaciones Mesa/Fundición/Yunque + Libro de recetas; `recipe_db.gd`, `recipe_book_ui.gd`; mesa inicial) entregada, pendiente de prueba. Faltan Parte 2 (barra/pilas/cofres) y Parte 3 (descubrimiento/objetos nuevos).
 - 2026-12-20: Fabricación Parte 2 (botón «Inventario» → «Más espacio ▲», pilas de 64 con tope de 36 casillas, estado «Sin espacio», cofres de 27 casillas, pestaña Equipo para ponerse armadura) entregada, pendiente de prueba. Pendiente: cocina/otras fuentes aún no revisan espacio.
+- 2026-12-20: Fabricación Parte 3 (recetas por descubrir con `RecipeDB.DISCOVER`, flecha con pluma, camino con grava, congelador +4 hielo, receta de arena desde grava) y ZIP completo del proyecto entregado, pendiente de prueba. Objetos NUEVO (maceta, cama...) NO hechos: requieren bloques/modelos nuevos.
+- 2026-12-20: Correcciones tras prueba en iPad: halos apagados (cuadrados amarillos), viñeta y saturación reducidas, plantas luminosas sin recuadro negro, hojas/arbustos/rocas sólidos, toque con punto exacto también en 1ª persona, joystick solo abajo-izquierda, rescate si Juli queda dentro de un bloque. Pendiente: decidir cómo hacer la cabaña con bloques.
 - 2026-12-20: Etapa 7 (soporte .glb para Juli y Candy + guía Blender) entregada, pendiente de prueba.
 - 2026-12-17: el 3D pasa a ser definitivo (4.3); Parte 2 entregada (Ángela + transición); Parte 3 entregada (calidad automática, Candy sentada); nombre corregido a ENTRE PÁGINAS; se crea este archivo; instrucción 3D v1 descartada; instrucción 3D v2 adoptada; Parte 1 del 3D entregada.
 

@@ -113,6 +113,9 @@ static func mat_torch() -> StandardMaterial3D:
 	if _mat_torch == null:
 		_mat_torch = _base_mat()
 		_mat_torch.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_torch.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # sin esto, los píxeles vacíos se veían como un recuadro negro
+		_mat_torch.alpha_scissor_threshold = 0.5
+		_mat_torch.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _mat_torch
 
 

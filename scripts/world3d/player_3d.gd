@@ -21,7 +21,7 @@ var _highlighted: Node = null
 func _ready() -> void:
 	add_to_group("player3d")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 8   # 8 = hojas y arbustos de bloques: son sólidos
 	floor_snap_length = 0.3
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()

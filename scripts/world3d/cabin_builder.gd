@@ -122,7 +122,16 @@ static func _ground_color(a: Vector3, b: Vector3, c: Vector3, n: FastNoiseLite, 
 
 
 # ---------------------------------------------------------------- cabaña
+## true = la cabaña es de bloques del juego (ver cabin_blocks.gd) y no se dibuja la antigua.
+const BLOCK_CABIN := true
+
+
 static func build_cabin(parent: Node3D) -> Dictionary:
+	if BLOCK_CABIN:
+		var dd := Node3D.new()
+		dd.name = "Door"
+		parent.add_child(dd)
+		return {"door": dd, "door_shape": CollisionShape3D.new()}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var b := LP.Builder.new(true)
@@ -551,8 +560,12 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 		var a := float(k) * 1.57
 		grass.add(LP.cone(0.05, 0.4 + float(k % 2) * 0.15, 4), LP.xf(Vector3(cos(a) * 0.08, 0.2, sin(a) * 0.08), Vector3(sin(a) * 14.0, 0, cos(a) * 14.0)), Color(0.38, 0.72, 0.32).lerp(Color(0.2, 0.55, 0.3), float(k) / 3.0))
 	parent.add_child(_scatter(grass.build(), LP.vmat(0.9), n, rng, 380, 2.0, 40.0, 0.7, 1.4, true))
-	parent.add_child(_scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 44, 9.0, 38.0, 0.8, 1.7, true))
-	parent.add_child(_scatter(rock.build(), LP.vmat(0.9), n, rng, 26, 7.0, 38.0, 0.6, 1.6, true))
+	var bushes := _scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 44, 9.0, 38.0, 0.8, 1.7, true)
+	parent.add_child(bushes)
+	_collide_scatter(parent, bushes, Vector3(1.5, 1.0, 1.2))
+	var rocks := _scatter(rock.build(), LP.vmat(0.9), n, rng, 26, 7.0, 38.0, 0.6, 1.6, true)
+	parent.add_child(rocks)
+	_collide_scatter(parent, rocks, Vector3(1.4, 0.8, 1.1))
 	var flower_cols := [Color(1.0, 0.45, 0.62), Color(1.0, 0.85, 0.35), Color(0.62, 0.52, 1.0), Color(0.5, 0.9, 0.95)]
 	for fc in flower_cols:
 		var fl := LP.Builder.new(true)
@@ -615,6 +628,16 @@ static func _multimesh(mesh: Mesh, mat: Material, xforms: Array) -> MultiMeshIns
 	inst.multimesh = mm
 	inst.material_override = mat
 	return inst
+
+
+## Colisión sólida para cada instancia (arbustos, rocas) para que no se puedan atravesar.
+static func _collide_scatter(parent: Node3D, mmi: MultiMeshInstance3D, size: Vector3) -> void:
+	var mm := mmi.multimesh
+	for i in mm.instance_count:
+		var t: Transform3D = mm.get_instance_transform(i)
+		var sc: float = t.basis.get_scale().x
+		var body := LP.box_collider(parent, t.origin + Vector3(0, size.y * sc * 0.5, 0), size * sc)
+		body.rotation.y = t.basis.get_euler().y
 
 
 static func _scatter(mesh: Mesh, mat: Material, n: FastNoiseLite, rng: RandomNumberGenerator, count: int, rmin: float, rmax: float, smin: float, smax: float, avoid_path: bool) -> MultiMeshInstance3D:
@@ -714,6 +737,7 @@ static func add_halo(parent: Node3D, pos: Vector3, size: float, color: Color = C
 	mi.material_override = m
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false   # los halos falsos se veían como cuadrados amarillos: apagados (las luces reales siguen)
 	if grouped:
 		mi.add_to_group("halos")
 	parent.add_child(mi)

@@ -251,6 +251,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("craft") and (free or panel_open):
 		_toggle_panel()
 	_animate_arm(delta)
+	_unstick(delta)
 	_update_drops(delta)
 	var under: bool = player.global_position.y < -1.2 or terrain.covered(player.global_position)
 	var night := 0.0
@@ -348,8 +349,6 @@ func _view_center() -> Vector2:
 
 ## Rayo desde la cámara por el punto tocado. En primera persona siempre es el centro.
 func _aim_at(pos: Vector2) -> Dictionary:
-	if fp != null and fp.active:
-		return _aim()
 	var cam: Camera3D = rig.camera()
 	var from := cam.project_ray_origin(pos)
 	var dir := cam.project_ray_normal(pos)
@@ -1014,6 +1013,34 @@ func _drop_step(t: float, mi: Node3D, start: Vector3, land: Vector3) -> void:
 	mi.position = p
 
 
+var _stuck_t := 0.0
+
+
+func _solid_cell(c: Vector3i) -> bool:
+	return terrain.solid_world(c) or (blocks.has_block(c) and blocks.get_id(c) in [BW.STONE, BW.DIRT, BW.LOG, BW.PLANK, BW.FARM, BW.TABLE])
+
+
+## Si Juli queda dentro de un bloque más de 1 s, la sube a la primera casilla libre.
+func _unstick(delta: float) -> void:
+	if player == null or level._busy:
+		return
+	var p: Vector3 = player.global_position + Vector3(0, 0.7, 0)
+	var c := Vector3i(floori(p.x), floori(p.y), floori(p.z))
+	if not _solid_cell(c):
+		_stuck_t = 0.0
+		return
+	_stuck_t += delta
+	if _stuck_t < 1.0:
+		return
+	_stuck_t = 0.0
+	for dy in range(1, 60):
+		var t := Vector3i(c.x, c.y + dy, c.z)
+		if not _solid_cell(t) and not _solid_cell(t + Vector3i(0, 1, 0)):
+			player.global_position = Vector3(float(c.x) + 0.5, float(t.y) + 0.05, float(c.z) + 0.5)
+			_toast("Te saqué de la pared")
+			return
+
+
 func _update_drops(delta: float) -> void:
 	var chest := player.global_position + Vector3(0, 0.8, 0)
 	for d in drops.duplicate():
@@ -1484,6 +1511,7 @@ func place_start_table() -> void:
 	c.y = terrain.column_top(c.x, c.z)
 	if blocks.get_id(c) == 0:
 		blocks.set_block(c, BW.TABLE, 0)
+		blocks.base[c] = blocks.blocks[c]
 
 
 func _close_station() -> void:

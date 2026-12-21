@@ -12,6 +12,7 @@ const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
 const DigTerrain := preload("res://scripts/world3d/dig_terrain.gd")
 const Liquids := preload("res://scripts/world3d/liquids_3d.gd")
 const Save3D := preload("res://scripts/world3d/save_3d.gd")
+const CabinBlocks := preload("res://scripts/world3d/cabin_blocks.gd")
 const FirstPerson := preload("res://scripts/world3d/first_person_3d.gd")
 const Survival3D := preload("res://scripts/world3d/survival_3d.gd")
 const Hunger3D := preload("res://scripts/world3d/hunger_3d.gd")
@@ -67,7 +68,8 @@ func _ready() -> void:
 	_door = cabin["door"]
 	_door_shape = cabin["door_shape"]
 	CabinBuilder.build_interior(self)
-	CabinBuilder.build_details(self)
+	if not CabinBuilder.BLOCK_CABIN:
+		CabinBuilder.build_details(self)
 	var ext := CabinBuilder.build_exterior(self, noise)
 	_build_lights(ext["lights"])
 	_build_particles()
@@ -82,6 +84,7 @@ func _ready() -> void:
 	blocks.setup(terrain, player)
 	blocks.populate_trees(ext["trees"])
 	survival.setup(self, terrain, blocks)
+	CabinBlocks.build(blocks, terrain, survival)
 	survival.place_start_table()
 	var hunger := Hunger3D.new()
 	hunger.name = "Hunger"
@@ -228,9 +231,9 @@ func _build_environment() -> void:
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 5.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.12
-	env.glow_hdr_threshold = 0.85
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.0
 	env.glow_hdr_scale = 2.2
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.95, 0.78, 0.62)
@@ -238,9 +241,9 @@ func _build_environment() -> void:
 	env.fog_sun_scatter = 0.3
 	env.fog_aerial_perspective = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.32
-	env.adjustment_contrast = 1.1
-	env.adjustment_brightness = 1.03
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.0
+	env.adjustment_brightness = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -263,7 +266,7 @@ func _build_environment() -> void:
 	daynight.name = "DayNight"
 	add_child(daynight)
 	daynight.setup(sun, fill, env, sky_mat)
-	_build_vignette()
+	# (viñeta rojiza desactivada: teñía toda la pantalla)
 
 
 ## Viñeta cálida muy suave en los bordes (un solo cuadro de pantalla, casi sin costo).
@@ -428,6 +431,8 @@ func _build_interactables() -> void:
 	_poi("fireplace", Vector3(2.3, 0.8, -0.5), "Chimenea", 1.1, 2.2)
 	_poi("chest", Vector3(-2.7, 0.5, 2.0), "Abrir cofre", 0.9, 2.0)
 	_poi("potions", Vector3(-3.0, 1.5, 0.9), "Ver frascos", 0.8, 2.0)
+	if CabinBuilder.BLOCK_CABIN:
+		return   # la puerta ahora es un bloque: se abre tocándola
 	var d := Interactable3D.new()
 	d.prompt_text = "Abrir puerta"
 	d.radius = 2.6
