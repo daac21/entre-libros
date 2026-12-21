@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Controles táctiles para 3D: joystick flotante (izquierda), botón SALTAR y la mitad derecha
-## de la pantalla como superficie de interacción directa con el mundo:
+## Controles táctiles estilo Minecraft Bedrock (sin joystick): cruz de 4 botones a la izquierda,
+## SALTAR / PICAR / USAR a la derecha y el resto de la pantalla para mirar. Multitoque real:
+## cada dedo se sigue por su índice (caminar + mirar + saltar + picar a la vez).
 ##   · arrastrar = mirar          · toque corto = tap (usar / abrir / colocar)
 ##   · mantener quieto = hold (romper / recolectar), el dedo sigue la mira
 ## En PC, el mouse hace de dedo (emulate_touch_from_mouse).
@@ -15,7 +16,12 @@ const HOLD_TIME := 0.35
 const TAP_SLOP := 14.0
 
 var ui_blockers: Array = []       # Controls de la interfaz: los toques sobre ellos no llegan al mundo
-var hold_looks := false           # true (primera persona): mantener + arrastrar también gira la cámara
+var hold_looks := false:
+	set(v):
+		hold_looks = v
+		if _overlay:
+			_overlay.queue_redraw()
+#          # true (primera persona): mantener + arrastrar también gira la cámara
 var _look_start := Vector2.ZERO
 var _look_pos := Vector2.ZERO
 var _look_t := 0.0
@@ -23,11 +29,10 @@ var _look_moved := false
 var _hold := false
 
 var move_vector := Vector2.ZERO
-var _joy_idx := -1
-var _joy_origin := Vector2.ZERO
-var _joy_pos := Vector2.ZERO
+var auto_jump := true
+var run_on := false
 var _look_idx := -1
-var _btn_idx := {}
+var _btn_idx := {}          # índice de dedo -> acción del botón
 var _overlay: Control
 
 
@@ -35,23 +40,20 @@ class Overlay extends Control:
 	var owner_tc
 
 	func _draw() -> void:
-		var s: Vector2 = owner_tc.get_size()
 		var font := ThemeDB.fallback_font
-		var home := Vector2(170, s.y - 170)
-		var base: Vector2 = owner_tc._joy_origin if owner_tc._joy_idx != -1 else home
-		var knob: Vector2 = base + (owner_tc._joy_pos - owner_tc._joy_origin).limit_length(110.0) if owner_tc._joy_idx != -1 else home
-		draw_circle(base, 120.0, Color(1, 1, 1, 0.10))
-		draw_arc(base, 120.0, 0, TAU, 40, Color(1, 1, 1, 0.35), 3.0)
-		draw_circle(knob, 52.0, Color(1, 1, 1, 0.30 if owner_tc._joy_idx != -1 else 0.2))
 		for b in owner_tc.buttons():
 			var down: bool = b["action"] in owner_tc._btn_idx.values()
-			draw_circle(b["center"], b["radius"], Color(1, 1, 1, 0.38 if down else 0.18))
-			draw_arc(b["center"], b["radius"], 0, TAU, 32, Color(1, 1, 1, 0.45), 3.0)
-			draw_string(font, b["center"] + Vector2(-b["radius"], 8), b["label"], HORIZONTAL_ALIGNMENT_CENTER, b["radius"] * 2.0, 22, Color.WHITE)
+			var on: bool = down or owner_tc.is_on(b["action"])
+			draw_circle(b["center"], b["radius"], Color(1, 1, 1, 0.38 if on else 0.16))
+			draw_arc(b["center"], b["radius"], 0, TAU, 32, Color(1, 1, 1, 0.5), 3.0)
+			draw_string(font, b["center"] + Vector2(-b["radius"], 8), b["label"], HORIZONTAL_ALIGNMENT_CENTER, b["radius"] * 2.0, b.get("fs", 22), Color.WHITE)
 
 
 func _ready() -> void:
 	layer = 10
+	# En pantallas táctiles el dedo ya llega como toque: sin esto Safari lo duplica como ratón y la cámara enloquece
+	if DisplayServer.is_touchscreen_available():
+		Input.set("emulate_touch_from_mouse", false)
 	_overlay = Overlay.new()
 	_overlay.owner_tc = self
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,11 +66,60 @@ func get_size() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 
+func is_on(action: String) -> bool:
+	return (action == "auto" and auto_jump) or (action == "run" and run_on)
+
+
 func buttons() -> Array:
 	var s := get_size()
-	return [
-		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 74.0},
+	var c := Vector2(190.0, s.y - 190.0)
+	var out := [
+		{"action": "up", "label": "▲", "center": c + Vector2(0, -112), "radius": 54.0},
+		{"action": "down", "label": "▼", "center": c + Vector2(0, 112), "radius": 54.0},
+		{"action": "left", "label": "◀", "center": c + Vector2(-112, 0), "radius": 54.0},
+		{"action": "right", "label": "▶", "center": c + Vector2(112, 0), "radius": 54.0},
+		{"action": "run", "label": "CORRER", "center": c, "radius": 42.0, "fs": 13},
+		{"action": "auto", "label": "AUTO", "center": Vector2(s.x - 70.0, 150.0), "radius": 40.0, "fs": 15},
+		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 70.0},
 	]
+	if hold_looks:
+		out.append({"action": "mine", "label": "PICAR", "center": Vector2(s.x - 280, s.y - 110), "radius": 62.0})
+		out.append({"action": "use", "label": "USAR", "center": Vector2(s.x - 120, s.y - 290), "radius": 56.0})
+	return out
+
+
+func _button_at(p: Vector2) -> Dictionary:
+	for b in buttons():
+		if p.distance_to(b["center"]) <= b["radius"] + 8.0:
+			return b
+	return {}
+
+
+func _recalc_move() -> void:
+	var v := Vector2.ZERO
+	for a in _btn_idx.values():
+		match a:
+			"up": v.y -= 1.0
+			"down": v.y += 1.0
+			"left": v.x -= 1.0
+			"right": v.x += 1.0
+	move_vector = v.limit_length(1.0)
+
+
+func _press(a: String) -> void:
+	match a:
+		"jump": Input.action_press("jump")
+		"auto": auto_jump = not auto_jump
+		"run": run_on = not run_on
+		"mine": hold_begin.emit(get_size() * 0.5)
+		"use": tap.emit(get_size() * 0.5)
+
+
+func _release(a: String) -> void:
+	if a == "jump":
+		Input.action_release("jump")
+	elif a == "mine":
+		hold_end.emit()
 
 
 func _over_ui(p: Vector2) -> bool:
@@ -106,20 +157,16 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			if _over_ui(p):
 				return
-			for b in buttons():
-				if p.distance_to(b["center"]) <= b["radius"] + 12.0:
-					_btn_idx[event.index] = b["action"]
-					Input.action_press(b["action"])
-					_overlay.queue_redraw()
-					return
-			if p.x < s.x * 0.30 and p.y > s.y * 0.5 and _joy_idx == -1:
-				_joy_idx = event.index
-				_joy_origin = p
-				_joy_pos = p
+			var b := _button_at(p)
+			if not b.is_empty():
+				_btn_idx[event.index] = b["action"]
+				_press(b["action"])
+				_recalc_move()
 				_overlay.queue_redraw()
-			elif p.y < 90.0 and p.x > s.x - 1000.0:
-				pass  # botones del HUD
-			elif _look_idx == -1:
+				return
+			if p.y < 90.0 and p.x > s.x - 1000.0:
+				return  # botones del HUD
+			if _look_idx == -1:
 				_look_idx = event.index
 				_look_start = p
 				_look_pos = p
@@ -127,49 +174,50 @@ func _input(event: InputEvent) -> void:
 				_look_moved = false
 				_hold = false
 		else:
-			if event.index == _joy_idx:
-				_joy_idx = -1
-				move_vector = Vector2.ZERO
-			elif event.index == _look_idx:
+			if event.index == _look_idx:
 				_end_look()
 			elif _btn_idx.has(event.index):
-				Input.action_release(_btn_idx[event.index])
+				_release(_btn_idx[event.index])
 				_btn_idx.erase(event.index)
+				_recalc_move()
 			_overlay.queue_redraw()
 	elif event is InputEventScreenDrag:
-		if event.index == _joy_idx:
-			_joy_pos = event.position
-			move_vector = ((_joy_pos - _joy_origin).limit_length(110.0)) / 110.0
-			_overlay.queue_redraw()
+		if _btn_idx.has(event.index):
+			# deslizar el dedo de una flecha a otra cambia la dirección
+			var cur: String = _btn_idx[event.index]
+			if cur in ["up", "down", "left", "right"]:
+				var nb := _button_at(event.position)
+				if not nb.is_empty() and nb["action"] != cur and nb["action"] in ["up", "down", "left", "right"]:
+					_btn_idx[event.index] = nb["action"]
+					_recalc_move()
+					_overlay.queue_redraw()
 		elif event.index == _look_idx:
+			var rel: Vector2 = event.relative.limit_length(90.0)   # descarta saltos bruscos
 			_look_pos = event.position
 			if _hold:
 				hold_update.emit(_look_pos)
 				if hold_looks:
-					look.emit(event.relative)
+					look.emit(rel)
 			else:
 				if not _look_moved and _look_pos.distance_to(_look_start) > TAP_SLOP:
 					_look_moved = true
 				if _look_moved:
-					look.emit(event.relative)
+					look.emit(rel)
 
 
 func _exit_tree() -> void:
-	for a in _btn_idx.values():
-		Input.action_release(a)
+	Input.action_release("jump")
 
 
 func hide_controls() -> void:
 	visible = false
 	move_vector = Vector2.ZERO
-	_joy_idx = -1
 	if _hold:
 		hold_end.emit()
 	_hold = false
 	_look_moved = false
 	_look_idx = -1
-	for a in _btn_idx.values():
-		Input.action_release(a)
+	Input.action_release("jump")
 	_btn_idx.clear()
 
 

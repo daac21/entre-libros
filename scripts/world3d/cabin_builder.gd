@@ -550,15 +550,17 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 			out["trees"].append({"pos": Vector3(x, y, zz), "kind": set[0], "sc": sc})
 	# --- arbustos, rocas, hierba, flores, hongos luminosos
 	var bush := LP.Builder.new(true)
-	bush.add(LP.sphere(0.6, 7, 4), LP.xf(Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.0)), Color(0.24, 0.55, 0.32))
-	bush.add(LP.sphere(0.45, 7, 4), LP.xf(Vector3(0.5, 0.25, 0.2)), Color(0.32, 0.64, 0.34))
+	bush.add(LP.box(Vector3(0.9, 0.5, 0.9)), LP.xf(Vector3(0, 0.25, 0)), Color(0.24, 0.55, 0.32))
+	bush.add(LP.box(Vector3(0.6, 0.4, 0.6)), LP.xf(Vector3(-0.05, 0.7, 0.05)), Color(0.30, 0.63, 0.34))
+	bush.add(LP.box(Vector3(0.4, 0.3, 0.4)), LP.xf(Vector3(0.1, 1.05, -0.05)), Color(0.38, 0.70, 0.36))
 	var rock := LP.Builder.new(true)
-	rock.add(LP.sphere(0.6, 6, 3), LP.xf(Vector3(0, 0.25, 0), Vector3(0, 20, 0), Vector3(1.3, 0.8, 1.0)), Color(0.55, 0.56, 0.62))
-	rock.add(LP.sphere(0.35, 5, 3), LP.xf(Vector3(0.6, 0.15, 0.2), Vector3(0, 50, 0), Vector3(1.2, 0.7, 1.0)), Color(0.46, 0.48, 0.54))
+	rock.add(LP.box(Vector3(0.9, 0.5, 0.9)), LP.xf(Vector3(0, 0.25, 0)), Color(0.55, 0.56, 0.62))
+	rock.add(LP.box(Vector3(0.5, 0.35, 0.5)), LP.xf(Vector3(0.05, 0.67, 0.0)), Color(0.46, 0.48, 0.54))
 	var grass := LP.Builder.new(true)
 	for k in 4:
 		var a := float(k) * 1.57
-		grass.add(LP.cone(0.05, 0.4 + float(k % 2) * 0.15, 4), LP.xf(Vector3(cos(a) * 0.08, 0.2, sin(a) * 0.08), Vector3(sin(a) * 14.0, 0, cos(a) * 14.0)), Color(0.38, 0.72, 0.32).lerp(Color(0.2, 0.55, 0.3), float(k) / 3.0))
+		var gh := 0.35 + float(k % 2) * 0.2
+		grass.add(LP.box(Vector3(0.07, gh, 0.07)), LP.xf(Vector3(cos(a) * 0.22, gh * 0.5, sin(a) * 0.22)), Color(0.38, 0.72, 0.32).lerp(Color(0.2, 0.55, 0.3), float(k) / 3.0))
 	parent.add_child(_scatter(grass.build(), LP.vmat(0.9), n, rng, 380, 2.0, 40.0, 0.7, 1.4, true))
 	var bushes := _scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 44, 9.0, 38.0, 0.8, 1.7, true)
 	parent.add_child(bushes)
@@ -569,9 +571,9 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	var flower_cols := [Color(1.0, 0.45, 0.62), Color(1.0, 0.85, 0.35), Color(0.62, 0.52, 1.0), Color(0.5, 0.9, 0.95)]
 	for fc in flower_cols:
 		var fl := LP.Builder.new(true)
-		fl.add(LP.cyl(0.012, 0.014, 0.32, 4), LP.xf(Vector3(0, 0.16, 0)), Color(0.25, 0.58, 0.3))
-		fl.add(LP.sphere(0.075, 6, 3), LP.xf(Vector3(0, 0.34, 0), Vector3.ZERO, Vector3(1, 0.6, 1)), fc)
-		fl.add(LP.sphere(0.035, 5, 3), LP.xf(Vector3(0, 0.37, 0)), Color(1.0, 0.95, 0.6))
+		fl.add(LP.box(Vector3(0.05, 0.32, 0.05)), LP.xf(Vector3(0, 0.16, 0)), Color(0.25, 0.58, 0.3))
+		fl.add(LP.box(Vector3(0.2, 0.1, 0.2)), LP.xf(Vector3(0, 0.37, 0)), fc)
+		fl.add(LP.box(Vector3(0.08, 0.06, 0.08)), LP.xf(Vector3(0, 0.44, 0)), Color(1.0, 0.95, 0.6))
 		parent.add_child(_scatter(fl.build(), LP.vmat(0.8), n, rng, 85, 3.5, 36.0, 0.8, 1.5, false))
 	# hongos luminosos
 	var caps := LP.Builder.new(true)
@@ -582,13 +584,15 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 		var cz := rng.randf_range(-30.0, 30.0)
 		if Vector2(cx, cz).length() < 12.0 or (cz > 0.0 and cz < 36.0 and absf(cx - path_x(cz)) < 4.5):
 			continue
-		var base := Vector3(cx, terrain_height(cx, cz, n), cz)
+		cx = floorf(cx) + 0.5
+		cz = floorf(cz) + 0.5
+		var base := Vector3(cx, ground_y(cx, cz, n), cz)
 		var col: Color = mush_col[c % 3]
 		for k in 3:
 			var o := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
 			var s := rng.randf_range(0.7, 1.5)
-			stems.add(LP.cyl(0.05 * s, 0.07 * s, 0.3 * s, 6), LP.xf(base + o + Vector3(0, 0.15 * s, 0)), Color(0.92, 0.88, 0.8))
-			caps.add(LP.sphere(0.2 * s, 9, 4), LP.xf(base + o + Vector3(0, 0.32 * s, 0), Vector3.ZERO, Vector3(1, 0.55, 1)), col)
+			stems.add(LP.box(Vector3(0.1 * s, 0.3 * s, 0.1 * s)), LP.xf(base + o + Vector3(0, 0.15 * s, 0)), Color(0.92, 0.88, 0.8))
+			caps.add(LP.box(Vector3(0.36 * s, 0.14 * s, 0.36 * s)), LP.xf(base + o + Vector3(0, 0.36 * s, 0)), col)
 	parent.add_child(LP.mesh_instance(stems.build(), LP.vmat(0.9)))
 	parent.add_child(LP.mesh_instance(caps.build(), _vcolor_emissive()))
 	# (las montañas decorativas moradas se quitaron: ahora el mundo tiene montañas reales por chunks)
@@ -655,11 +659,22 @@ static func _scatter(mesh: Mesh, mat: Material, n: FastNoiseLite, rng: RandomNum
 		if absf(x) < 3.6 and absf(z) < 3.4:
 			continue
 		var sc := rng.randf_range(smin, smax)
-		xforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc, sc)), Vector3(x, terrain_height(x, z, n) - 0.02, z)))
+		x = floorf(x) + 0.5
+		z = floorf(z) + 0.5
+		var yaw := float(rng.randi() % 4) * PI * 0.5
+		xforms.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sc, sc, sc)), Vector3(x, ground_y(x, z, n), z)))
 	return _multimesh(mesh, mat, xforms)
 
 
 # ---------------------------------------------------------------- árboles estilizados
+## Altura de la cara superior del bloque de terreno en (x, z): coincide con DigTerrain (suelo de cubos).
+static func ground_y(x: float, z: float, n: FastNoiseLite) -> float:
+	var fx := floorf(x)
+	var fz := floorf(z)
+	var m := minf(minf(terrain_height(fx, fz, n), terrain_height(fx + 1.0, fz, n)), minf(terrain_height(fx, fz + 1.0, n), terrain_height(fx + 1.0, fz + 1.0, n)))
+	return floorf(m)
+
+
 static func _make_pine() -> LP.Builder:
 	var b := LP.Builder.new(true)
 	var bark := Color(0.34, 0.21, 0.15)

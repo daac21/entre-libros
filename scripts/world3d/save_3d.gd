@@ -56,6 +56,8 @@ func _v3(r: Array) -> Vector3i:
 func save_game() -> void:
 	if not _ready_to_save or not is_instance_valid(blocks) or not is_instance_valid(level):
 		return
+	if survival != null and survival.get("test_mode") == true:
+		return   # modo pruebas: nunca se guarda
 	var add: Array = []
 	var rem: Array = []
 	for k in blocks.blocks.keys():

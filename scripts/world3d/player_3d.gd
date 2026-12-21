@@ -13,6 +13,7 @@ var cam_rig: Node3D
 var touch: Node
 var model: Node3D
 var running := false
+var auto_jump := true      # sube solo los escalones de 1 bloque (se puede desactivar)
 var speed_mods := {}      # multiplicadores de velocidad (agua, hambre...)
 var jump_scale := 1.0
 var _highlighted: Node = null
@@ -48,8 +49,8 @@ func _physics_process(delta: float) -> void:
 	if input.length() > 0.1:
 		dir = dir.normalized()
 		if from_touch:
-			running = input.length() > 0.72
-			speed = run_speed if running else walk_speed * clampf(input.length() / 0.72, 0.35, 1.0)
+			running = bool(touch.run_on)
+			speed = run_speed if running else walk_speed
 		else:
 			running = Input.is_action_pressed("run")
 			speed = run_speed if running else walk_speed
@@ -67,6 +68,10 @@ func _physics_process(delta: float) -> void:
 	elif control_enabled and Input.is_action_just_pressed("jump"):
 		# contra una pared (p. ej. dentro de un hoyo) el salto es más fuerte para poder salir
 		velocity.y = jump_velocity * jump_scale * (1.45 if is_on_wall() else 1.0)
+	if auto_jump and (touch == null or touch.auto_jump) and control_enabled and is_on_floor() and speed > 0.0 and dir.length() > 0.1:
+		var stp := dir.normalized() * 0.45
+		if test_move(global_transform, stp) and not test_move(global_transform.translated(Vector3(0, 1.1, 0)), stp):
+			velocity.y = jump_velocity * 0.95
 	move_and_slide()
 	if speed > 0.0:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-13.0 * delta))

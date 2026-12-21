@@ -168,27 +168,36 @@ func _gen_region(rx: int, rz: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (rx * 92837111) ^ (rz * 689287499) ^ 777
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	for a in 2:
+	for a in 3:
 		var mi := rx * REG + rng.randi_range(0, REG - 1)
 		var mj := rz * REG + rng.randi_range(0, REG - 1)
-		var d: Vector2i = dirs[rng.randi_range(0, 3)]
 		var wx := float(mi) - HALF
 		var wz := float(mj) - HALF
-		if WorldGen.blend(wx, wz) < 1.0 or WorldGen.mount(wx, wz) < 0.5:
+		if WorldGen.blend(wx, wz) < 1.0 or WorldGen.mount(wx, wz) < 0.35:
 			continue
 		var top := kt(mi, mj)
 		if top < 6:
 			continue
-		var ky := top - 1
-		var steps := 16
+		# túnel sinuoso que baja y se ensancha en cámaras
+		var ci := mi
+		var cj := mj
+		var ck := top - 1
+		var d: Vector2i = dirs[rng.randi_range(0, 3)]
+		var steps := rng.randi_range(28, 46)
 		for t in steps:
-			_carve_box(mi + d.x * t, mj + d.y * t, ky - (t * 6) / 10, 1, 1, 1)
-		var ey := ky - (steps * 6) / 10
-		_carve_box(mi + d.x * steps, mj + d.y * steps, ey, 3, 3, 2)
+			var rw := 2 if t % 14 == 13 else 1
+			_carve_box(ci, cj, ck, rw, rw, 1 if rw == 1 else 2)
+			if rng.randf() < 0.18:
+				d = dirs[rng.randi_range(0, 3)]
+			ci += d.x
+			cj += d.y
+			if rng.randf() < 0.5 and ck > KMIN + 6:
+				ck -= 1
+		_carve_box(ci, cj, ck, 3, 3, 3)
+		# galería lateral
 		var side := Vector2i(d.y, d.x)
-		var by := ky - (9 * 6) / 10
-		for t in 8:
-			_carve_box(mi + d.x * 9 + side.x * t, mj + d.y * 9 + side.y * t, by, 1, 1, 1)
+		for t in 10:
+			_carve_box(ci + side.x * t, cj + side.y * t, ck, 1, 1, 1)
 
 
 ## Quita un cubo de (2r+1) de ancho por (2*rv+1) de alto centrado en (ci, ck, cj).
@@ -380,13 +389,13 @@ func _process(_delta: float) -> void:
 func _rebuild(cx: int, cy: int) -> void:
 	var id := Vector2i(cx, cy)
 	var b := LP.Builder.new(true)
-	for j in range(cy * CH, cy * CH + CH):
-		for i in range(cx * CH, cx * CH + CH):
-			if not top_dug(i, j):
-				_terrain_cell(b, i, j)
 	_dst = SurfaceTool.new()
 	_dst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_dcount = 0
+	for j in range(cy * CH, cy * CH + CH):
+		for i in range(cx * CH, cx * CH + CH):
+			if not top_dug(i, j):
+				_block_cell(b, i, j)
 	_ensure_regions(cx, cy)
 	for d in chunk_dug.get(id, {}).keys():
 		_dirt_faces(d)
@@ -530,53 +539,53 @@ func _dirt_faces(d: Vector3i) -> void:
 	if solid(i, j, k - 1):
 		var vv := Vector3i(i, k - 1, j)
 		_flat(Vector3(x0, yk, z0), Vector3(x0 + 1, yk, z0), Vector3(x0 + 1, yk, z0 + 1), Vector3(x0, yk, z0 + 1), Vector3.UP, _tile_of(vv), _shade(vv, 1.0))
-	var top_d := k == kt(i, j)
 	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var ni: int = i + dir.x
 		var nj: int = j + dir.y
-		var inside := true
-		var ax: float
-		var az: float
-		var bx: float
-		var bz: float
-		var ha: float
-		var hb: float
-		if dir.x == 1:
-			ax = x0 + 1; az = z0; bx = x0 + 1; bz = z0 + 1
-			ha = h(i + 1, j); hb = h(i + 1, j + 1)
-		elif dir.x == -1:
-			ax = x0; az = z0; bx = x0; bz = z0 + 1
-			ha = h(i, j); hb = h(i, j + 1)
-		elif dir.y == 1:
-			ax = x0; az = z0 + 1; bx = x0 + 1; bz = z0 + 1
-			ha = h(i, j + 1); hb = h(i + 1, j + 1)
-		else:
-			ax = x0; az = z0; bx = x0 + 1; bz = z0
-			ha = h(i, j); hb = h(i + 1, j)
-		var n := Vector3(-dir.x, 0, -dir.y)
-		var side := 0.82 if dir.x != 0 else 0.92
-		var vv := Vector3i(i, k, j)
-		var top_a := yk + 1.0
-		var top_b := yk + 1.0
-		var draw := false
 		if solid(ni, nj, k):
-			draw = true
-			vv = Vector3i(ni, k, nj)
-			if inside and (top_d or k == kt(ni, nj)):
-				top_a = maxf(ha, top_a)
-				top_b = maxf(hb, top_b)
-		elif top_d and inside and kt(ni, nj) < k and not top_dug(ni, nj):
-			draw = true
-			top_a = maxf(ha, top_a)
-			top_b = maxf(hb, top_b)
-		if not draw:
-			continue
-		var tile := _tile_of(vv)
-		var col := _shade(vv, side)
-		# parte baja: un bloque completo con su textura
-		_dq([Vector3(ax, yk, az), Vector3(bx, yk, bz), Vector3(bx, yk + 1, bz), Vector3(ax, yk + 1, az)], n, tile, col, [0.0, 0.0, 1.0, 1.0])
-		# parte alta (hasta la superficie del terreno): tierra
-		if top_a > yk + 1.001 or top_b > yk + 1.001:
-			var wa := clampf(top_a - yk - 1.0, 0.0, 1.0)
-			var wb := clampf(top_b - yk - 1.0, 0.0, 1.0)
-			_dq([Vector3(ax, yk + 1, az), Vector3(bx, yk + 1, bz), Vector3(bx, top_b, bz), Vector3(ax, top_a, az)], n, Atlas.DIRT, _shade(vv, side), [0.0, 0.0, wb, wa])
+			_face_side(i, j, k, dir, Vector3i(ni, k, nj))
+
+
+## Cara lateral de 1 m del bloque vecino (en la dirección dir) que mira hacia la casilla (i, j) del nivel k.
+func _face_side(i: int, j: int, k: int, dir: Vector2i, vv: Vector3i) -> void:
+	var x0 := float(i) - HALF
+	var z0 := float(j) - HALF
+	var yk := float(k)
+	var ax: float
+	var az: float
+	var bx: float
+	var bz: float
+	if dir.x == 1:
+		ax = x0 + 1; az = z0; bx = x0 + 1; bz = z0 + 1
+	elif dir.x == -1:
+		ax = x0; az = z0; bx = x0; bz = z0 + 1
+	elif dir.y == 1:
+		ax = x0; az = z0 + 1; bx = x0 + 1; bz = z0 + 1
+	else:
+		ax = x0; az = z0; bx = x0 + 1; bz = z0
+	var n := Vector3(-dir.x, 0, -dir.y)
+	var side := 0.82 if dir.x != 0 else 0.92
+	_dq([Vector3(ax, yk, az), Vector3(bx, yk, bz), Vector3(bx, yk + 1, bz), Vector3(ax, yk + 1, az)], n, _tile_of(vv), _shade(vv, side), [0.0, 0.0, 1.0, 1.0])
+
+
+## Superficie de cubos: tapa plana a la altura del bloque y paredes de 1 m hacia los vecinos más bajos.
+func _block_cell(b: LP.Builder, i: int, j: int) -> void:
+	var k := kt(i, j)
+	var y := float(k + 1)
+	var x0 := float(i) - HALF
+	var z0 := float(j) - HALF
+	var p00 := Vector3(x0, y, z0)
+	var p10 := Vector3(x0 + 1.0, y, z0)
+	var p01 := Vector3(x0, y, z0 + 1.0)
+	var p11 := Vector3(x0 + 1.0, y, z0 + 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = i * 1000 + j + 17
+	var col := WorldGen.biome_color(CabinBuilder._ground_color(p00, p10, p01, noise, rng), p00, p10, p01)
+	b.tri(p00, p10, p01, col)
+	b.tri(p10, p11, p01, col)
+	for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var ni: int = i + dir.x
+		var nj: int = j + dir.y
+		var nk := kt(ni, nj)
+		for lv in range(nk + 1, k + 1):
+			_face_side(ni, nj, lv, Vector2i(-dir.x, -dir.y), Vector3i(i, lv, j))

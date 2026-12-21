@@ -103,6 +103,9 @@ var tab_btns := {}
 var panel_title: Label
 var eat_btn: Button
 var unlocked := {}        # recetas bloqueadas que ya se descubrieron (las demás están libres)
+var test_mode := false
+var test_btn: Button
+var tester: Node
 var chests := {}          # Vector3i -> {item: cantidad}
 var chest_cell := Vector3i.ZERO
 var chest_open := false
@@ -137,6 +140,9 @@ var ghost_mat: StandardMaterial3D
 var ghost_cell := Vector3i.ZERO
 var ghost_on := false
 var prog_bar: ProgressBar
+var crack_mi: MeshInstance3D
+var crack_tex: Array = []
+var ring: Control
 var cancel_btn: Button
 var quick_btn: Button
 var bag_btn: Button
@@ -182,7 +188,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -239,6 +245,8 @@ func _physics_process(delta: float) -> void:
 	_decay_progress(delta)
 	if ghost_on and not free:
 		_cancel_ghost()
+	elif free and fp_on:
+		_live_ghost()
 	if free and cd <= 0.0 and (Input.is_action_pressed("hit") or holding):
 		cd = HIT_COOLDOWN
 		_do_hit()
@@ -310,7 +318,7 @@ func _resolve(r: Dictionary, chest: Vector3, reach: float) -> Dictionary:
 		if v == null:
 			return {}
 		var pl := p + n * 0.03
-		return {"type": "voxel", "voxel": v, "place": Vector3i(floori(pl.x), floori(pl.y), floori(pl.z))}
+		return {"type": "voxel", "voxel": v, "face": _snap(n), "place": Vector3i(floori(pl.x), floori(pl.y), floori(pl.z))}
 	if col.has_meta("blk"):
 		var q := p - n * 0.02
 		var c := Vector3i(floori(q.x), floori(q.y), floori(q.z))
@@ -326,8 +334,19 @@ func _resolve(r: Dictionary, chest: Vector3, reach: float) -> Dictionary:
 			step.y = 1 if n.y > 0 else -1
 		else:
 			step.z = 1 if n.z > 0 else -1
-		return {"type": "block", "cell": c, "place": c + step}
+		return {"type": "block", "cell": c, "face": _snap(n), "place": c + step}
 	return {}
+
+
+static func _snap(n: Vector3) -> Vector3:
+	var ax := absf(n.x)
+	var ay := absf(n.y)
+	var az := absf(n.z)
+	if ax >= ay and ax >= az:
+		return Vector3(signf(n.x), 0, 0)
+	if ay >= az:
+		return Vector3(0, signf(n.y), 0)
+	return Vector3(0, 0, signf(n.z))
 
 
 # ---------------------------------------------------------------- toque directo
@@ -349,6 +368,8 @@ func _view_center() -> Vector2:
 
 ## Rayo desde la cámara por el punto tocado. En primera persona siempre es el centro.
 func _aim_at(pos: Vector2) -> Dictionary:
+	if fp != null and fp.active:
+		return _aim()   # primera persona: la mira fija del centro, como Minecraft
 	var cam: Camera3D = rig.camera()
 	var from := cam.project_ray_origin(pos)
 	var dir := cam.project_ray_normal(pos)
@@ -452,10 +473,30 @@ func _on_hold_end() -> void:
 	holding = false
 
 
+func _toggle_test() -> void:
+	if tester == null or not player.control_enabled or panel_open:
+		return
+	tester.toggle()
+	test_btn.text = "SALIR DE PRUEBAS" if test_mode else "PROBAR JUEGO"
+
+
 func _toggle_quick() -> void:
 	quick_place = not quick_place
 	quick_btn.text = "Colocar: rápido" if quick_place else "Colocar: con previa"
 	_cancel_ghost()
+
+
+## Primera persona: cubo fantasma vivo en la cara apuntada (verde = se puede, rojo = no).
+func _live_ghost() -> void:
+	var ok: bool = sel != "" and int(inv.get(sel, 0)) > 0 and (sel in PLACEABLE) and sel != "casa" and not target.is_empty()
+	if not ok:
+		if ghost_on:
+			_cancel_ghost()
+		return
+	var pc: Vector3i = target["place"]
+	if ghost_on and pc == ghost_cell:
+		return
+	_show_ghost(pc, true)
 
 
 func _build_ghost() -> void:
@@ -474,7 +515,7 @@ func _build_ghost() -> void:
 	level.add_child(ghost)
 
 
-func _show_ghost(cell: Vector3i) -> void:
+func _show_ghost(cell: Vector3i, quiet: bool = false) -> void:
 	ghost_cell = cell
 	ghost_on = true
 	var why := _can_place(cell)
@@ -483,8 +524,8 @@ func _show_ghost(cell: Vector3i) -> void:
 	ghost.scale = Vector3(1.0, tall, 1.0)
 	ghost.position = Vector3(cell) + Vector3(0.5, tall * 0.5, 0.5)
 	ghost.visible = true
-	cancel_btn.visible = true
-	if why != "":
+	cancel_btn.visible = not quiet
+	if why != "" and not quiet:
 		_toast(why)
 
 
@@ -509,7 +550,8 @@ func _target_progress() -> float:
 
 
 func _update_progress() -> void:
-	if not holding or target.is_empty():
+	_update_cracks()
+	if not holding or target.is_empty() or (fp != null and fp.active):
 		prog_bar.visible = false
 		return
 	var world: Vector3 = terrain.block_center(target["voxel"]) if target["type"] == "voxel" else Vector3(target["cell"]) + Vector3(0.5, 0.5, 0.5)
@@ -521,6 +563,87 @@ func _update_progress() -> void:
 	prog_bar.position = sp - Vector2(48, 52)
 	prog_bar.value = _target_progress()
 	prog_bar.visible = true
+
+
+## Grietas progresivas en la cara apuntada (25 / 50 / 75 %) y anillo circular junto a la mira.
+class Ring extends Control:
+	var stage := 0   # 0..4 cuartos
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_arc(c, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.18), 4.0)
+		for i in stage:
+			var a0 := -PI * 0.5 + float(i) * PI * 0.5 + 0.06
+			draw_arc(c, 34.0, a0, a0 + PI * 0.5 - 0.12, 12, Color(1.0, 0.92, 0.5, 0.95), 6.0)
+
+
+func _crack_tex(stage: int) -> ImageTexture:
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 991
+	for s in stage * 7:
+		var x := 8.0
+		var y := 8.0
+		var a := rng.randf() * TAU
+		for st in 5 + stage * 2:
+			img.set_pixel(clampi(int(x), 0, 15), clampi(int(y), 0, 15), Color(0.05, 0.04, 0.04, 1.0))
+			a += rng.randf_range(-0.7, 0.7)
+			x += cos(a)
+			y += sin(a)
+	return ImageTexture.create_from_image(img)
+
+
+func _update_cracks() -> void:
+	if crack_mi == null:
+		crack_mi = MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.0, 1.0)
+		crack_mi.mesh = qm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		crack_mi.material_override = m
+		crack_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crack_mi.visible = false
+		level.add_child(crack_mi)
+		for s in 3:
+			crack_tex.append(_crack_tex(s + 1))
+		ring = Ring.new()
+		ring.size = Vector2(80, 80)
+		ring.set_anchors_preset(Control.PRESET_CENTER)
+		ring.offset_left = -40
+		ring.offset_top = -40
+		ring.offset_right = 40
+		ring.offset_bottom = 40
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.visible = false
+		crosshair.get_parent().add_child(ring)
+	var p := 0.0 if target.is_empty() else _target_progress()
+	var stage := int(floorf(p * 4.0))
+	if p <= 0.0 or stage <= 0 or not target.has("face"):
+		crack_mi.visible = false
+		ring.visible = (p > 0.0 and fp != null and fp.active)
+		ring.stage = 0
+		ring.queue_redraw()
+		return
+	var f: Vector3 = target["face"]
+	var ctr: Vector3 = terrain.block_center(target["voxel"]) if target["type"] == "voxel" else Vector3(target["cell"]) + Vector3(0.5, 0.5, 0.5)
+	crack_mi.position = ctr + f * 0.506
+	var bs := Basis()
+	if f.z < -0.5:
+		bs = Basis(Vector3.UP, PI)
+	elif f.z < 0.5:
+		bs = Basis(Quaternion(Vector3.BACK, f))
+	crack_mi.basis = bs
+	(crack_mi.material_override as StandardMaterial3D).albedo_texture = crack_tex[mini(stage, 3) - 1]
+	crack_mi.visible = true
+	ring.visible = fp != null and fp.active
+	if ring.stage != stage:
+		ring.stage = stage
+		ring.queue_redraw()
 
 
 ## Si sueltas, el progreso de extracción se pierde tras un instante (como en Minecraft).
@@ -556,7 +679,8 @@ func _build_marker() -> void:
 
 
 func _update_marker() -> void:
-	if target.is_empty() or (fp != null and fp.active) or not (holding or Input.is_action_pressed("hit")):
+	var fpo: bool = fp != null and fp.active
+	if target.is_empty() or not (fpo or holding or Input.is_action_pressed("hit")):
 		marker.visible = false
 		return
 	marker.visible = true
@@ -1847,6 +1971,14 @@ func _build_hud() -> void:
 	bag_btn.offset_bottom = -92
 	bag_btn.add_theme_font_size_override("font_size", 20)
 	bag_btn.theme = invui.theme
+	tester = load("res://scripts/world3d/test_mode_3d.gd").new()
+	add_child(tester)
+	tester.setup(self)
+	test_btn = _top_button("PROBAR JUEGO", -560, -250, _toggle_test)
+	test_btn.offset_top = 84
+	test_btn.offset_bottom = 136
+	test_btn.add_theme_font_size_override("font_size", 20)
+	hud.add_child(test_btn)
 	hud.add_child(bag_btn)
 	candy_btn = _top_button("Candy: Ven", -640, -460, _toggle_candy)
 	hud.add_child(candy_btn)

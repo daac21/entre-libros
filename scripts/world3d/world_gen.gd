@@ -15,6 +15,8 @@ static var _nr: FastNoiseLite
 static var _nt: FastNoiseLite
 static var _nm: FastNoiseLite
 static var _nrv: FastNoiseLite
+static var _nrg: FastNoiseLite
+static var _nrd: FastNoiseLite
 
 
 static func _mk(sd: int, fr: float) -> FastNoiseLite:
@@ -33,6 +35,8 @@ static func _ensure() -> void:
 	_nt = _mk(303, 0.005)
 	_nm = _mk(404, 0.006)
 	_nrv = _mk(505, 0.008)
+	_nrg = _mk(606, 0.012)
+	_nrd = _mk(707, 0.02)
 
 
 static func blend(x: float, z: float) -> float:
@@ -47,16 +51,53 @@ static func mount(x: float, z: float) -> float:
 static func mainland(x: float, z: float) -> float:
 	_ensure()
 	var r := _nr.get_noise_2d(x, z) * 1.3 + _nr.get_noise_2d(x * 2.7 + 50.0, z * 2.7) * 0.35
-	var peak := 14.0 + 12.0 * (_nr.get_noise_2d(x * 0.4 + 300.0, z * 0.4) * 0.5 + 0.5)
-	var hh := maxf(1.4 + r + mount(x, z) * peak, 0.3)
-	return lerpf(hh, -1.5, river(x, z))
+	var peak := 26.0 + 22.0 * (_nr.get_noise_2d(x * 0.4 + 300.0, z * 0.4) * 0.5 + 0.5)
+	var m := mount(x, z)
+	# crestas: picos afilados dentro de las montañas
+	var ridge := 1.0 - absf(_nrd.get_noise_2d(x, z))
+	var hh := maxf(1.4 + r + m * peak * (0.7 + 0.5 * ridge * ridge), 0.3)
+	hh = lerpf(hh, -1.5, river(x, z))
+	hh = _crater(x, z, hh)
+	hh = _ravine(x, z, hh, m)
+	return hh
 
 
-## 0 = tierra firme · 1 = centro de un río (cauce que serpentea; poco en montañas)
-static func river(x: float, z: float) -> float:
-	_ensure()
-	var rf := 1.0 - smoothstep(0.03, 0.10, absf(_nrv.get_noise_2d(x, z)))
-	return rf * (1.0 - mount(x, z) * 0.85)
+## Cráteres: uno posible por celda de 150 m (borde elevado, fondo hundido).
+static func _crater(x: float, z: float, hh: float) -> float:
+	var cs := 150.0
+	var cx := floori(x / cs)
+	var cz := floori(z / cs)
+	for oz in range(-1, 2):
+		for ox in range(-1, 2):
+			var gx := cx + ox
+			var gz := cz + oz
+			var s := (gx * 73856093) ^ (gz * 19349663) ^ 4242
+			var rng := RandomNumberGenerator.new()
+			rng.seed = s
+			if rng.randf() > 0.55:
+				continue
+			var px := (float(gx) + 0.2 + 0.6 * rng.randf()) * cs
+			var pz := (float(gz) + 0.2 + 0.6 * rng.randf()) * cs
+			var rad := 16.0 + 14.0 * rng.randf()
+			var d := Vector2(x - px, z - pz).length() / rad
+			if d > 1.5:
+				continue
+			var depth := 9.0 + 6.0 * rng.randf()
+			var rim := 3.5 * (1.0 - smoothstep(1.0, 1.5, d)) * smoothstep(0.7, 1.0, d)
+			var bowl := (1.0 - smoothstep(0.0, 1.0, d))
+			var floor_y := maxf(hh - depth, 0.5)
+			hh = lerpf(hh, floor_y, bowl) + rim
+	return hh
+
+
+## Barrancos: grietas largas y estrechas (ruido de cresta), más profundas hacia el centro.
+static func _ravine(x: float, z: float, hh: float, m: float) -> float:
+	var n := absf(_nrg.get_noise_2d(x, z))
+	var w := 1.0 - smoothstep(0.010, 0.032, n)
+	if w <= 0.0:
+		return hh
+	var depth := 8.0 + 8.0 * m
+	return lerpf(hh, maxf(hh - depth, 0.4), w)
 
 
 static func height(x: float, z: float, n: FastNoiseLite) -> float:
