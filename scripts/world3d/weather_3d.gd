@@ -189,9 +189,9 @@ func _process(delta: float) -> void:
 	Atlas.mat_cut().albedo_color = leaf
 	# --- luz, cielo y niebla (encima del ciclo día/noche)
 	var oc := maxf(overcast, cinematic)
-	var day_f := 1.0 - dn.night_amount
+	var day_f: float = 1.0 - float(dn.night_amount)
 	dn.sun.light_energy *= float(SUN_MULT[si]) * (1.0 - 0.55 * oc)
-	var grey := Color(0.46, 0.49, 0.55) * (0.2 + 0.8 * day_f)
+	var grey: Color = Color(0.46, 0.49, 0.55) * (0.2 + 0.8 * day_f)
 	if si == 3:
 		grey = Color(0.6, 0.64, 0.72) * (0.2 + 0.8 * day_f)
 	dn.sky.sky_top_color = dn.sky.sky_top_color.lerp(grey, oc * 0.8)
