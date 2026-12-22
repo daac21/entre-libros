@@ -13,6 +13,10 @@ var cam_rig: Node3D
 var touch: Node
 var model: Node3D
 var running := false
+var swim := false           # nadando (agua profunda)
+var water_y := -0.5
+var flying := false         # modo creativo
+var fly_mul := 1.0
 var auto_jump := true      # sube solo los escalones de 1 bloque (se puede desactivar)
 var speed_mods := {}      # multiplicadores de velocidad (agua, hambre...)
 var jump_scale := 1.0
@@ -23,6 +27,11 @@ func _ready() -> void:
 	add_to_group("player3d")
 	collision_layer = 2
 	collision_mask = 1 | 8   # 8 = hojas y arbustos de bloques: son sólidos
+	if not InputMap.has_action("fly_down"):
+		InputMap.add_action("fly_down")
+		var ek := InputEventKey.new()
+		ek.physical_keycode = KEY_C
+		InputMap.action_add_event("fly_down", ek)
 	floor_snap_length = 0.3
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -60,15 +69,35 @@ func _physics_process(delta: float) -> void:
 	for mk in speed_mods.keys():
 		sm *= float(speed_mods[mk])
 	speed *= sm
+	if swim and not flying:
+		speed *= 0.7
+	if flying:
+		speed *= fly_mul * 1.6
 	var accel := 22.0 if speed > 0.0 else 18.0
 	velocity.x = move_toward(velocity.x, dir.x * speed, accel * delta)
 	velocity.z = move_toward(velocity.z, dir.z * speed, accel * delta)
-	if not is_on_floor():
+	if flying:
+		var vy := 0.0
+		if control_enabled:
+			if Input.is_action_pressed("jump"):
+				vy += 1.0
+			if Input.is_action_pressed("fly_down"):
+				vy -= 1.0
+		velocity.y = move_toward(velocity.y, vy * 6.0 * fly_mul, 40.0 * delta)
+	elif swim:
+		var vy2 := clampf((water_y - 0.8 - global_position.y) * 3.0, -1.2, 1.5)
+		if control_enabled:
+			if Input.is_action_pressed("jump"):
+				vy2 = 2.6
+			elif Input.is_action_pressed("fly_down"):
+				vy2 = -2.6
+		velocity.y = move_toward(velocity.y, vy2, 14.0 * delta)
+	elif not is_on_floor():
 		velocity.y -= gravity * delta
-	elif control_enabled and Input.is_action_just_pressed("jump"):
+	elif control_enabled and not flying and not swim and Input.is_action_just_pressed("jump"):
 		# contra una pared (p. ej. dentro de un hoyo) el salto es más fuerte para poder salir
 		velocity.y = jump_velocity * jump_scale * (1.45 if is_on_wall() else 1.0)
-	if auto_jump and (touch == null or touch.auto_jump) and control_enabled and is_on_floor() and speed > 0.0 and dir.length() > 0.1:
+	if not flying and not swim and auto_jump and (touch == null or touch.auto_jump) and control_enabled and is_on_floor() and speed > 0.0 and dir.length() > 0.1:
 		var stp := dir.normalized() * 0.45
 		if test_move(global_transform, stp) and not test_move(global_transform.translated(Vector3(0, 1.1, 0)), stp):
 			velocity.y = jump_velocity * 0.95

@@ -17,7 +17,7 @@ const DATA := {
 	"semilla": ["Semilla", "Semillas", 0], "brote_bambu": ["Brote de bambú", "Semillas", 0],
 	"bambu": ["Bambú", "Materiales", 0],
 	"antorcha": ["Antorcha", "Objetos fabricados", 0], "cofre": ["Cofre rosa", "Objetos fabricados", 0],
-	"mesa": ["Mesa de trabajo", "Objetos fabricados", 0], "puerta": ["Puerta", "Objetos fabricados", 0],
+	"mesa": ["Mesa de trabajo", "Objetos fabricados", 0], "mapa": ["Mapa del rescate", "Objetos fabricados", 0], "puerta": ["Puerta", "Objetos fabricados", 0],
 	"casa": ["Casa", "Objetos fabricados", 0],
 	"manzana": ["Manzana", "Alimentos", 12],
 	"bayas": ["Bayas", "Alimentos", 8], "hongo": ["Hongo", "Alimentos", 5], "cactus": ["Cactus", "Alimentos", 6],

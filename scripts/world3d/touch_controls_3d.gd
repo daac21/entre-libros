@@ -31,6 +31,12 @@ var _hold := false
 var move_vector := Vector2.ZERO
 var auto_jump := true
 var run_on := false
+var fly_buttons := false:
+	set(v):
+		if fly_buttons != v:
+			fly_buttons = v
+			if _overlay:
+				_overlay.queue_redraw()
 var _look_idx := -1
 var _btn_idx := {}          # índice de dedo -> acción del botón
 var _overlay: Control
@@ -46,7 +52,15 @@ class Overlay extends Control:
 			var on: bool = down or owner_tc.is_on(b["action"])
 			draw_circle(b["center"], b["radius"], Color(1, 1, 1, 0.38 if on else 0.16))
 			draw_arc(b["center"], b["radius"], 0, TAU, 32, Color(1, 1, 1, 0.5), 3.0)
-			draw_string(font, b["center"] + Vector2(-b["radius"], 8), b["label"], HORIZONTAL_ALIGNMENT_CENTER, b["radius"] * 2.0, b.get("fs", 22), Color.WHITE)
+			var act: String = b["action"]
+			if act in ["up", "down", "left", "right"]:
+				var k: float = b["radius"] * 0.42
+				var d := Vector2(0, -1) if act == "up" else (Vector2(0, 1) if act == "down" else (Vector2(-1, 0) if act == "left" else Vector2(1, 0)))
+				var pr := Vector2(-d.y, d.x)
+				var ctr: Vector2 = b["center"]
+				draw_colored_polygon(PackedVector2Array([ctr + d * k, ctr - d * k * 0.7 + pr * k, ctr - d * k * 0.7 - pr * k]), Color(1, 1, 1, 0.9))
+			else:
+				draw_string(font, b["center"] + Vector2(-b["radius"], 8), b["label"], HORIZONTAL_ALIGNMENT_CENTER, b["radius"] * 2.0, b.get("fs", 22), Color.WHITE)
 
 
 func _ready() -> void:
@@ -82,6 +96,8 @@ func buttons() -> Array:
 		{"action": "auto", "label": "AUTO", "center": Vector2(s.x - 70.0, 150.0), "radius": 40.0, "fs": 15},
 		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 70.0},
 	]
+	if fly_buttons:
+		out.append({"action": "fly_down", "label": "BAJAR", "center": Vector2(s.x - 290, s.y - 270), "radius": 50.0, "fs": 18})
 	if hold_looks:
 		out.append({"action": "mine", "label": "PICAR", "center": Vector2(s.x - 280, s.y - 110), "radius": 62.0})
 		out.append({"action": "use", "label": "USAR", "center": Vector2(s.x - 120, s.y - 290), "radius": 56.0})
@@ -109,6 +125,7 @@ func _recalc_move() -> void:
 func _press(a: String) -> void:
 	match a:
 		"jump": Input.action_press("jump")
+		"fly_down": Input.action_press("fly_down")
 		"auto": auto_jump = not auto_jump
 		"run": run_on = not run_on
 		"mine": hold_begin.emit(get_size() * 0.5)
@@ -116,8 +133,8 @@ func _press(a: String) -> void:
 
 
 func _release(a: String) -> void:
-	if a == "jump":
-		Input.action_release("jump")
+	if a == "jump" or a == "fly_down":
+		Input.action_release(a)
 	elif a == "mine":
 		hold_end.emit()
 
@@ -207,6 +224,7 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	Input.action_release("jump")
+	Input.action_release("fly_down")
 
 
 func hide_controls() -> void:
@@ -218,6 +236,7 @@ func hide_controls() -> void:
 	_look_moved = false
 	_look_idx = -1
 	Input.action_release("jump")
+	Input.action_release("fly_down")
 	_btn_idx.clear()
 
 

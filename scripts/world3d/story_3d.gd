@@ -1,0 +1,649 @@
+extends Node
+## Aventura de Candy (SOLO desde PROBAR JUEGO, nunca automática).
+## Entrega 1: estado guardado + cinemática de la llegada de la nave (modelo de cubos, luces, propulsores,
+## sonido procedural). Siguientes entregas: enemigos, secuestro, cofre y mapa.
+
+const LP := preload("res://scripts/world3d/lowpoly.gd")
+const Enemy := preload("res://scripts/world3d/enemy_3d.gd")
+const BW := preload("res://scripts/world3d/block_world.gd")
+const Map := preload("res://scripts/world3d/map_3d.gd")
+
+# Dirección en que se llevaron a Candy (la nave voló hacia +x / -z = noreste)
+const KIDNAP_DIR := Vector2(140.0, -160.0)
+const CHEST_SPOTS := [Vector2i(-3, 8), Vector2i(3, 8), Vector2i(-6, 6), Vector2i(6, 6), Vector2i(0, 10), Vector2i(-8, 9), Vector2i(8, 9)]
+
+# Estado de la aventura (se guarda)
+const NONE := 0           # evento no iniciado
+const PLAYING := 1        # evento en reproducción
+const CANDY_TAKEN := 2    # Candy secuestrada
+const CHEST_READY := 3    # cofre disponible
+const MAP_GOT := 4        # mapa obtenido
+const RESCUE := 5         # aventura de rescate iniciada
+
+var s: Node
+var state := NONE
+var home_pos := Vector3.ZERO      # punto de referencia permanente de la casa
+var home_set := false
+var running := false
+
+var ship: Node3D
+var ramp: Node3D
+var lights_blink: Array = []
+var thrusters: Array = []
+var hum: AudioStreamPlayer3D
+var cam: Camera3D
+var cam_on := false
+var cam_pos := Vector3.ZERO
+var cam_target := Vector3.ZERO
+var _prev_cam: Camera3D
+var enemies: Array = []
+var carrier: Node3D
+var carrying := false
+var _scared := false
+var _kid_applied := false
+var _t := 0.0
+var chest_cell := Vector3i.ZERO
+var chest_set := false
+var map_ui: Node
+
+
+const FILE := "user://entre_paginas_story.json"
+
+
+func setup(surv: Node) -> void:
+	s = surv
+	_load_file()
+	map_ui = Map.new()
+	map_ui.name = "Map3D"
+	add_child(map_ui)
+	map_ui.setup(self)
+
+
+## La historia tiene su propio archivo de guardado (también funciona dentro de PROBAR JUEGO).
+func _save_file() -> void:
+	var f := FileAccess.open(FILE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(export()))
+		f.close()
+
+
+func _load_file() -> void:
+	if not FileAccess.file_exists(FILE):
+		return
+	var f := FileAccess.open(FILE, FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(d) == TYPE_DICTIONARY:
+		import_data(d)
+
+
+func _set_state(v: int) -> void:
+	state = v
+	_save_file()
+
+
+## Candy secuestrada: sigue existiendo (modelo y datos), pero no está en el mundo ni te sigue.
+func _apply_kidnap() -> void:
+	var c = s.level.get("candy")
+	if c == null:
+		return
+	var gone := state >= CANDY_TAKEN
+	c.visible = not gone
+	c.set_physics_process(not gone)
+	c.process_mode = Node.PROCESS_MODE_DISABLED if gone else Node.PROCESS_MODE_INHERIT
+	_kid_applied = true
+
+
+func reset_adventure() -> void:
+	if running:
+		return
+	_set_state(NONE)
+	var c = s.level.get("candy")
+	if c != null:
+		c.process_mode = Node.PROCESS_MODE_INHERIT
+		c.visible = true
+		c.set_physics_process(true)
+		c.global_position = s.player.global_position + Vector3(1.2, 0.5, 1.2)
+		c.set_stay(false)
+		c.rotation.z = 0.0
+	s._toast("Aventura reiniciada: Candy volvió")
+
+
+func export() -> Dictionary:
+	var st := state
+	if st == PLAYING:
+		st = NONE        # si se cierra en mitad de la escena, no queda a medias
+	return {"state": st, "home": [home_pos.x, home_pos.y, home_pos.z], "home_set": home_set,
+		"chest": [chest_cell.x, chest_cell.y, chest_cell.z], "chest_set": chest_set}
+
+
+func import_data(d: Dictionary) -> void:
+	state = int(d.get("state", NONE))
+	var h: Array = d.get("home", [0.0, 0.0, 0.0])
+	home_pos = Vector3(float(h[0]), float(h[1]), float(h[2]))
+	home_set = bool(d.get("home_set", false))
+	var c: Array = d.get("chest", [0, 0, 0])
+	chest_cell = Vector3i(int(c[0]), int(c[1]), int(c[2]))
+	chest_set = bool(d.get("chest_set", false))
+
+
+## Punto de la casa registrado una sola vez (no depende de dónde esté Juli ni de que la casa cambie).
+func register_home() -> void:
+	if home_set:
+		return
+	var y: int = s.terrain.column_top(0, 0)
+	home_pos = Vector3(-0.5, float(y), -0.5)
+	home_set = true
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if not running:
+		_story_tick()
+	if not _kid_applied and not running and s.level.get("candy") != null:
+		_apply_kidnap()
+	if carrying and carrier != null and is_instance_valid(carrier):
+		var c: Node3D = s.level.candy
+		c.global_position = carrier.global_position + carrier.global_transform.basis * Vector3(0.25, 1.35, -0.5)
+		c.rotation.y = carrier.rotation.y
+		c.rotation.z = sin(_t * 20.0) * 0.3
+	elif _scared and s.level.get("candy") != null:
+		s.level.candy.rotation.z = sin(_t * 26.0) * 0.12
+	if cam_on and cam != null:
+		cam.global_position = cam_pos + Vector3(sin(_t * 0.7) * 0.05, cos(_t * 0.9) * 0.04, 0)
+		cam.look_at(cam_target, Vector3.UP)
+	for l in lights_blink:
+		if is_instance_valid(l["node"]):
+			var on := fmod(_t * l["rate"] + l["ph"], 1.0) < 0.5
+			l["node"].visible = on
+
+
+# ---------------------------------------------------------------- inicio manual
+func start() -> void:
+	if running:
+		return
+	if not s.test_mode:
+		s._toast("Solo desde PROBAR JUEGO")
+		return
+	if state != NONE:
+		s._toast("La aventura ya comenzó (usa Reiniciar aventura)")
+		return
+	if not s.player.control_enabled or s.panel_open or s.level._busy:
+		return
+	register_home()
+	await _arrival()
+
+
+func _arrival() -> void:
+	running = true
+	_set_state(PLAYING)
+	# bloquear controles y cambiar de cámara
+	s.player.control_enabled = false
+	s.level.touch.hide_controls()
+	s.level._busy = true
+	_prev_cam = get_viewport().get_camera_3d()
+	cam = Camera3D.new()
+	cam.fov = 62.0
+	cam.far = 600.0
+	s.level.add_child(cam)
+	cam_pos = s.player.global_position + Vector3(10, 3.5, 14)
+	cam_target = s.player.global_position + Vector3(0, 8, -30)
+	cam.global_position = cam_pos
+	cam.make_current()
+	cam_on = true
+	var hover := home_pos + Vector3(0, 21, 0)
+	_build_ship(hover + Vector3(-170, 60, -150))
+	var w = s.weather
+	# 1) el cielo se oscurece
+	var tw0 := create_tween()
+	tw0.tween_property(w, "cinematic", 0.9, 3.0)
+	await get_tree().create_timer(2.0).timeout
+	# 2) la nave aparece a lo lejos y se acerca
+	var tw1 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw1.tween_property(ship, "global_position", hover + Vector3(0, 4, 0), 9.0)
+	tw1.tween_property(self, "cam_target", hover, 9.0)
+	await tw1.finished
+	# 3) cámara en órbita mientras desciende y se posiciona sobre la casa
+	var tw2 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw2.tween_property(ship, "global_position", hover, 3.5)
+	tw2.tween_property(self, "cam_pos", home_pos + Vector3(-16, 9, 16), 3.5)
+	tw2.tween_property(self, "cam_target", hover + Vector3(0, -3, 0), 3.5)
+	await tw2.finished
+	# 4) se abre la compuerta y la luz baja hacia la casa
+	var tw3 := create_tween().set_parallel(true)
+	tw3.tween_property(ramp, "rotation_degrees:x", -62.0, 1.6)
+	tw3.tween_property(self, "cam_pos", home_pos + Vector3(8, 2.0, 12), 3.0)
+	tw3.tween_property(self, "cam_target", hover + Vector3(0, -6, 0), 3.0)
+	await tw3.finished
+	# 5) los enemigos descienden por la compuerta
+	var candy = s.level.candy
+	s.level.candy.set_stay(true)
+	enemies = _spawn_enemies()
+	var tw_c := create_tween().set_parallel(true)
+	tw_c.tween_property(self, "cam_pos", home_pos + Vector3(2, 2.5, 18), 2.5)
+	tw_c.tween_property(self, "cam_target", home_pos + Vector3(0, 9, 8), 2.5)
+	await _descend(enemies)
+	# 6) corren hacia Candy y la rodean con las armas en alto
+	var cp: Vector3 = candy.global_position
+	for i in enemies.size():
+		var e: Node3D = enemies[i]
+		var ang := float(i) / float(enemies.size()) * TAU + 0.5
+		e.go_to(cp + Vector3(cos(ang) * 2.3, 0, sin(ang) * 2.3), true)
+		e.face(cp)
+	var tw_r := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_r.tween_property(self, "cam_pos", cp + Vector3(7, 3.0, 8), 3.0)
+	tw_r.tween_property(self, "cam_target", cp + Vector3(0, 1.0, 0), 3.0)
+	var guard := 0.0
+	while guard < 9.0 and not _all_arrived():
+		await get_tree().create_timer(0.2).timeout
+		guard += 0.2
+	for e2 in enemies:
+		e2.aiming = true
+		e2.face(cp)
+	# 7) Candy reacciona con miedo: tiembla, retrocede de un salto y gimotea
+	var tw_f := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_f.tween_property(self, "cam_pos", cp + Vector3(2.4, 1.3, 3.2), 1.6)
+	tw_f.tween_property(self, "cam_target", cp + Vector3(0, 0.6, 0), 1.6)
+	_whimper(candy)
+	candy.velocity.y = 4.5
+	_scared = true
+	await get_tree().create_timer(0.9).timeout
+	_whimper(candy)
+	for e3 in enemies:
+		e3.attack()
+	await get_tree().create_timer(1.3).timeout
+	# 8) los enemigos cierran el círculo y el capitán la atrapa
+	for i in enemies.size():
+		var e4: Node3D = enemies[i]
+		var ang2 := float(i) / float(enemies.size()) * TAU + 0.5
+		e4.go_to(cp + Vector3(cos(ang2) * 0.9, 0, sin(ang2) * 0.9), false)
+	var tw_g := create_tween().set_parallel(true)
+	tw_g.tween_property(self, "cam_pos", cp + Vector3(4.5, 2.2, 5.5), 2.0)
+	await get_tree().create_timer(1.6).timeout
+	carrier = enemies[3]
+	candy.set_physics_process(false)
+	carrying = true
+	_whimper(candy)
+	await get_tree().create_timer(0.8).timeout
+	# 9) se la llevan corriendo hacia la nave, que se coloca sobre ellos
+	var spot := cp + Vector3(0, 0, -9)
+	var tgt_ship := Vector3(spot.x, hover.y, spot.z - 2.0)
+	var tw_s := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_s.tween_property(ship, "global_position", tgt_ship, 3.5)
+	tw_s.tween_property(self, "cam_pos", cp + Vector3(10, 3.5, 6), 3.5)
+	tw_s.tween_property(self, "cam_target", spot + Vector3(0, 2.0, 0), 3.5)
+	for i in enemies.size():
+		var e5: Node3D = enemies[i]
+		var off := Vector3(float(i) * 0.9 - 1.3, 0, 0.0)
+		e5.aiming = false
+		e5.go_to(Vector3(spot.x, _ground(spot.x, spot.z), spot.z) + off, true)
+	guard = 0.0
+	while guard < 8.0 and not _all_arrived():
+		await get_tree().create_timer(0.2).timeout
+		guard += 0.2
+	await tw_s.finished
+	# 10) el haz de luz los sube a la nave con Candy
+	var gate := ship.global_position + Vector3(0, -2.6, 0)
+	var tw_b := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	for e6 in enemies:
+		e6.controlled = true
+		e6.go_to(e6.global_position, false)
+		tw_b.tween_property(e6, "global_position", gate, 3.2)
+	tw_b.tween_property(self, "cam_pos", spot + Vector3(6, 1.2, 9), 3.2)
+	tw_b.tween_property(self, "cam_target", gate, 3.2)
+	await tw_b.finished
+	for e7 in enemies:
+		_poof(e7.global_position)
+		e7.queue_free()
+	enemies.clear()
+	carrying = false
+	carrier = null
+	_scared = false
+	candy.visible = false
+	_poof(gate)
+	# 11) se cierra la compuerta y la nave despega hasta perderse en el cielo
+	var tw4 := create_tween()
+	tw4.tween_property(ramp, "rotation_degrees:x", 0.0, 1.0)
+	await tw4.finished
+	var away := ship.global_position + Vector3(140, 100, -160)
+	var tw5 := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw5.tween_property(ship, "global_position", away, 6.5)
+	tw5.tween_property(self, "cam_target", away, 6.5)
+	await tw5.finished
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	await _chest_scene()
+	_end()
+
+
+func _all_arrived() -> bool:
+	for e in enemies:
+		if not e.arrived:
+			return false
+	return true
+
+
+func _ground(x: float, z: float) -> float:
+	return float(s.terrain.column_top(floori(x), floori(z)))
+
+
+## 4 soldados (2 espadas, 1 lanza, 1 capitán) salen de la compuerta y bajan por el haz de luz.
+func _spawn_enemies() -> Array:
+	var out: Array = []
+	var kinds := [0, 1, 0, 2]
+	for i in kinds.size():
+		var e := Enemy.new()
+		e.kind = kinds[i]
+		e.controlled = true
+		s.level.add_child(e)
+		e.global_position = ship.global_position + Vector3(0, -2.6, 0)
+		out.append(e)
+	return out
+
+
+func _descend(list: Array) -> void:
+	var ends := [Vector3(-7, 0, 8.5), Vector3(-2.5, 0, 9.5), Vector3(2.5, 0, 9.5), Vector3(7, 0, 8.5)]
+	var last: Tween
+	for i in list.size():
+		var e: Node3D = list[i]
+		await get_tree().create_timer(0.6).timeout
+		var ex: float = ends[i].x
+		var ez: float = ends[i].z
+		var gy := _ground(ex, ez) + 0.05
+		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(e, "global_position", Vector3(ex, ship.global_position.y - 4.0, ez), 0.7)
+		tw.tween_property(e, "global_position", Vector3(ex, gy, ez), 1.8)
+		last = tw
+	if last != null:
+		await last.finished
+	for e2 in list:
+		e2.controlled = false
+	await get_tree().create_timer(0.3).timeout
+
+
+func _poof(pos: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.one_shot = true
+	p.amount = 24
+	p.lifetime = 0.8
+	p.explosiveness = 1.0
+	p.spread = 180.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, -3, 0)
+	var bm := LP.box(Vector3(0.18, 0.18, 0.18))
+	bm.material = LP.emissive(Color(0.8, 0.4, 1.0), 2.0, true)
+	p.mesh = bm
+	s.level.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
+
+
+func _end() -> void:
+	cam_on = false
+	if cam != null:
+		cam.queue_free()
+		cam = null
+	if _prev_cam != null and is_instance_valid(_prev_cam):
+		_prev_cam.make_current()
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	lights_blink.clear()
+	thrusters.clear()
+	var tw := create_tween()
+	tw.tween_property(s.weather, "cinematic", 0.0, 2.5)
+	s.player.control_enabled = true
+	s.level.touch.show_controls()
+	s.level._busy = false
+	running = false
+	_set_state(CHEST_READY)
+	_apply_kidnap()
+	s._toast("¡Se llevaron a Candy! Un cofre apareció junto a la casa")
+
+
+# ---------------------------------------------------------------- nave de cubos
+func _build_ship(at: Vector3) -> void:
+	ship = Node3D.new()
+	s.level.add_child(ship)
+	ship.global_position = at
+	var b := LP.Builder.new(true)
+	var hull := Color(0.80, 0.76, 0.94)
+	var hull2 := Color(0.66, 0.62, 0.84)
+	var pink := Color(0.96, 0.72, 0.82)
+	var mint := Color(0.70, 0.90, 0.80)
+	var dark := Color(0.36, 0.33, 0.48)
+	# cuerpo principal escalonado (cubos)
+	b.add(LP.box(Vector3(5, 2, 9)), LP.xf(Vector3(0, 0, 0)), hull)
+	b.add(LP.box(Vector3(3.4, 1.4, 3)), LP.xf(Vector3(0, -0.2, -5.5)), pink)
+	b.add(LP.box(Vector3(1.8, 0.9, 2)), LP.xf(Vector3(0, -0.3, -7.5)), pink.lightened(0.15))
+	b.add(LP.box(Vector3(4, 0.7, 6)), LP.xf(Vector3(0, 1.3, 0.5)), hull2)
+	b.add(LP.box(Vector3(5.2, 0.35, 1.2)), LP.xf(Vector3(0, 0.3, 1.5)), mint)
+	# alas escalonadas
+	for sx in [-1.0, 1.0]:
+		b.add(LP.box(Vector3(4.5, 0.45, 3.4)), LP.xf(Vector3(sx * 4.6, -0.3, 1.2)), mint)
+		b.add(LP.box(Vector3(2.6, 0.45, 2.2)), LP.xf(Vector3(sx * 7.6, -0.3, 2.0)), mint.darkened(0.12))
+		b.add(LP.box(Vector3(0.5, 1.6, 1.6)), LP.xf(Vector3(sx * 8.7, 0.3, 2.4)), pink)
+		# motores laterales
+		b.add(LP.box(Vector3(1.7, 1.7, 3.4)), LP.xf(Vector3(sx * 3.6, -0.9, 3.4)), dark)
+		b.add(LP.box(Vector3(1.2, 1.2, 0.6)), LP.xf(Vector3(sx * 3.6, -0.9, 5.3)), dark.darkened(0.25))
+	# aleta trasera
+	b.add(LP.box(Vector3(0.5, 2.6, 2.6)), LP.xf(Vector3(0, 2.2, 3.6)), pink)
+	# patas de aterrizaje (cubos)
+	for sx in [-1.0, 1.0]:
+		for sz in [-2.5, 3.0]:
+			b.add(LP.box(Vector3(0.5, 1.2, 0.5)), LP.xf(Vector3(sx * 2.0, -1.6, sz)), dark)
+			b.add(LP.box(Vector3(1.1, 0.25, 1.1)), LP.xf(Vector3(sx * 2.0, -2.25, sz)), dark.lightened(0.1))
+	var mi := LP.mesh_instance(b.build(), LP.vmat(0.7, 0.2))
+	ship.add_child(mi)
+	# cabina de cristal con brillo propio
+	var gb := LP.Builder.new(true)
+	gb.add(LP.box(Vector3(2.6, 1.2, 3.0)), LP.xf(Vector3(0, 1.6, -2.4)), Color(0.55, 0.85, 1.0))
+	gb.add(LP.box(Vector3(2.0, 0.8, 1.2)), LP.xf(Vector3(0, 1.4, -4.4)), Color(0.55, 0.85, 1.0))
+	var gm := LP.vmat(0.2)
+	gm.emission_enabled = true
+	gm.emission = Color(0.5, 0.8, 1.0)
+	gm.emission_energy_multiplier = 0.9
+	ship.add_child(LP.mesh_instance(gb.build(), gm))
+	# compuerta inferior (bisagra)
+	ramp = Node3D.new()
+	ramp.position = Vector3(0, -1.0, -1.0)
+	ship.add_child(ramp)
+	var rb := LP.Builder.new(true)
+	rb.add(LP.box(Vector3(2.2, 0.2, 3.4)), LP.xf(Vector3(0, 0, 1.7)), Color(0.55, 0.5, 0.72))
+	ramp.add_child(LP.mesh_instance(rb.build(), LP.vmat(0.8)))
+	# luces de posición (parpadean)
+	_blink(Vector3(-8.9, 0.9, 2.4), Color(1.0, 0.25, 0.3), 1.1, 0.0)
+	_blink(Vector3(8.9, 0.9, 2.4), Color(0.3, 1.0, 0.45), 1.1, 0.5)
+	_blink(Vector3(0, 3.7, 3.6), Color(1, 1, 1), 1.7, 0.2)
+	_blink(Vector3(0, -1.05, -5.0), Color(1.0, 0.9, 0.5), 2.0, 0.7)
+	# propulsores con partículas (motores traseros + inferiores)
+	for sx in [-1.0, 1.0]:
+		_thruster(Vector3(sx * 3.6, -0.9, 5.7), Vector3(0, 0, 1))
+		_thruster(Vector3(sx * 2.0, -1.8, 3.0), Vector3(0, -1, 0))
+		_thruster(Vector3(sx * 2.0, -1.8, -2.5), Vector3(0, -1, 0))
+	# iluminación propia: luz bajo la nave y haz hacia la casa
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(0, -2.5, 0)
+	ol.omni_range = 18.0
+	ol.light_energy = 2.0
+	ol.light_color = Color(0.75, 0.8, 1.0)
+	ship.add_child(ol)
+	var sp := SpotLight3D.new()
+	sp.position = Vector3(0, -1.2, 0)
+	sp.rotation_degrees = Vector3(-90, 0, 0)
+	sp.spot_range = 40.0
+	sp.spot_angle = 24.0
+	sp.light_energy = 8.0
+	sp.light_color = Color(0.85, 0.9, 1.0)
+	sp.shadow_enabled = true
+	ship.add_child(sp)
+	# sonido procedural (zumbido grave)
+	hum = AudioStreamPlayer3D.new()
+	hum.stream = _hum_stream()
+	hum.unit_size = 25.0
+	hum.max_distance = 400.0
+	hum.volume_db = 2.0
+	ship.add_child(hum)
+	hum.play()
+
+
+func _blink(pos: Vector3, col: Color, rate: float, ph: float) -> void:
+	var mi := LP.mesh_instance(LP.box(Vector3(0.5, 0.5, 0.5)), LP.emissive(col, 3.0, true), pos)
+	ship.add_child(mi)
+	lights_blink.append({"node": mi, "rate": rate, "ph": ph})
+
+
+func _thruster(pos: Vector3, dir: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = 36
+	p.lifetime = 0.7
+	p.local_coords = false
+	p.direction = dir
+	p.spread = 8.0
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3.ZERO
+	var m := LP.emissive(Color(1.0, 0.62, 0.22), 2.5, true)
+	var bm := LP.box(Vector3(0.28, 0.28, 0.28))
+	bm.material = m
+	p.mesh = bm
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	ship.add_child(p)
+	thrusters.append(p)
+
+
+## Zumbido grave de motores: onda sintetizada en bucle, sin archivos de audio.
+func _hum_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var n := rate * 2
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / float(rate)
+		var v := sin(TAU * 55.0 * t) * 0.45 + sin(TAU * 82.5 * t) * 0.28 + sin(TAU * 110.0 * t) * 0.12
+		lp = lp * 0.9 + rng.randf_range(-1.0, 1.0) * 0.1
+		v += lp * 0.5
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 14000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	return w
+
+
+## Gimoteo de Candy: tono que baja con vibrato, generado por código.
+func _whimper(c: Node3D) -> void:
+	var rate := 22050
+	var n := int(rate * 0.45)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var ph := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var f := lerpf(1150.0, 700.0, u) + sin(u * 38.0) * 60.0
+		ph += TAU * f / float(rate)
+		var env := sin(u * PI)
+		data.encode_s16(i * 2, int(sin(ph) * env * 9000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = w
+	pl.unit_size = 12.0
+	c.add_child(pl)
+	pl.play()
+	pl.finished.connect(pl.queue_free)
+
+
+# ---------------------------------------------------------------- cofre y mapa
+func _chest_free(c: Vector3i) -> bool:
+	return not s.blocks.has_block(c) and not s.blocks.has_block(c + Vector3i(0, 1, 0))
+
+
+func _pick_chest_cell() -> Vector3i:
+	for sp in CHEST_SPOTS:
+		var c := Vector3i(sp.x, s.terrain.column_top(sp.x, sp.y), sp.y)
+		if _chest_free(c):
+			return c
+	# todo ocupado: busca en anillos alrededor de la entrada
+	for r in range(9, 16):
+		for a in range(0, 8):
+			var x := int(round(cos(a * 0.785) * r))
+			var z := int(round(sin(a * 0.785) * r))
+			var c2 := Vector3i(x, s.terrain.column_top(x, z), z)
+			if _chest_free(c2):
+				return c2
+	return Vector3i(0, s.terrain.column_top(0, 12), 12)
+
+
+func _spawn_chest(announce: bool) -> void:
+	if not chest_set:
+		chest_cell = _pick_chest_cell()
+		chest_set = true
+		_save_file()
+	if announce:
+		_poof(Vector3(chest_cell) + Vector3(0.5, 0.8, 0.5))
+	s.blocks.set_block(chest_cell, BW.CHEST, 0)
+	s.chests[chest_cell] = {"mapa": 1}
+
+
+## Pausa tras el despegue; luego aparece el cofre y la cámara lo muestra.
+func _chest_scene() -> void:
+	await get_tree().create_timer(2.0).timeout
+	chest_set = false
+	_spawn_chest(true)
+	var cp := Vector3(chest_cell) + Vector3(0.5, 0.5, 0.5)
+	var back: Vector3 = (home_pos - cp)
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.1 else Vector3(0, 0, -1)
+	cam_pos = cp + back * 4.5 + Vector3(0, 2.6, 0)
+	cam_target = cp
+	await get_tree().create_timer(3.0).timeout
+
+
+## Reglas de estado mientras no hay escena: reaparece el cofre si hace falta y detecta el mapa.
+func _story_tick() -> void:
+	if state == CHEST_READY:
+		if int(s.inv.get("mapa", 0)) > 0:
+			_set_state(MAP_GOT)
+			s._toast("Obtuviste el Mapa del rescate (ábrelo con el botón Mapa)")
+			return
+		if chest_set:
+			var missing: bool = not s.blocks.has_block(chest_cell) or s.blocks.get_id(chest_cell) != BW.CHEST
+			var empty: bool = not s.chests.has(chest_cell) or s.chests[chest_cell].is_empty()
+			if missing and not s.panel_open:
+				s.blocks.set_block(chest_cell, BW.CHEST, 0)
+				s.chests[chest_cell] = {"mapa": 1}
+			elif empty and not s.panel_open and int(s.inv.get("mapa", 0)) <= 0:
+				s.chests[chest_cell] = {"mapa": 1}
+	elif state >= MAP_GOT and int(s.inv.get("mapa", 0)) <= 0 and not s.test_mode:
+		# el mapa nunca se pierde una vez obtenido
+		s.inv["mapa"] = 1
+
+
+func has_map() -> bool:
+	return state >= MAP_GOT
+
+
+func open_map() -> void:
+	if not has_map() or map_ui == null:
+		return
+	if state == MAP_GOT:
+		_set_state(RESCUE)
+	map_ui.open()

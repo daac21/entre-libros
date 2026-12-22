@@ -56,7 +56,7 @@ static func mainland(x: float, z: float) -> float:
 	# crestas: picos afilados dentro de las montañas
 	var ridge := 1.0 - absf(_nrd.get_noise_2d(x, z))
 	var hh := maxf(1.4 + r + m * peak * (0.7 + 0.5 * ridge * ridge), 0.3)
-	hh = lerpf(hh, -1.5, river(x, z))
+	hh = lerpf(hh, -3.0, river(x, z))
 	hh = _crater(x, z, hh)
 	hh = _ravine(x, z, hh, m)
 	return hh

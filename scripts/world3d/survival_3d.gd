@@ -104,6 +104,19 @@ var panel_title: Label
 var eat_btn: Button
 var unlocked := {}        # recetas bloqueadas que ya se descubrieron (las demás están libres)
 var test_mode := false
+var creative_on := false
+var weather: Node
+var story: Node
+var story_btn: Button
+var story_reset_btn: Button
+var map_btn: Button
+var creative: Node
+var creative_btn: Button
+var blocks_btn: Button
+var xp_points := 0.0
+var xp_level := 1
+var vitals: Control
+var home_btn: Button
 var test_btn: Button
 var tester: Node
 var chests := {}          # Vector3i -> {item: cantidad}
@@ -137,6 +150,7 @@ var hold_pos := Vector2.ZERO
 var quick_place := false          # false = previsualización + confirmar · true = colocar al tocar
 var ghost: MeshInstance3D
 var ghost_mat: StandardMaterial3D
+var ghost_edge_mat: StandardMaterial3D
 var ghost_cell := Vector3i.ZERO
 var ghost_on := false
 var prog_bar: ProgressBar
@@ -188,7 +202,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -248,7 +262,7 @@ func _physics_process(delta: float) -> void:
 	elif free and fp_on:
 		_live_ghost()
 	if free and cd <= 0.0 and (Input.is_action_pressed("hit") or holding):
-		cd = HIT_COOLDOWN
+		cd = 0.12 if creative_on else HIT_COOLDOWN
 		_do_hit()
 	if free and Input.is_action_just_pressed("place"):
 		_do_place()
@@ -259,6 +273,10 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("craft") and (free or panel_open):
 		_toggle_panel()
 	_animate_arm(delta)
+	if station_panel.visible:
+		_fit_panel(station_panel)
+	if chest_panel.visible:
+		_fit_panel(chest_panel)
 	_unstick(delta)
 	_update_drops(delta)
 	var under: bool = player.global_position.y < -1.2 or terrain.covered(player.global_position)
@@ -292,7 +310,7 @@ func _aim() -> Dictionary:
 	var cam: Camera3D = rig.camera()
 	if fp != null and fp.active:
 		# primera persona: RayCast3D desde el centro de la cámara, alcance configurable
-		return _resolve(fp.ray_result(), cam.global_position, fp.reach)
+		return _bridge(_resolve(fp.ray_result(), cam.global_position, fp.reach), cam)
 	var space := level.get_world_3d().direct_space_state
 	var chest := player.global_position + Vector3(0, 1.0, 0)
 	var from := cam.global_position
@@ -367,6 +385,34 @@ func _view_center() -> Vector2:
 
 
 ## Rayo desde la cámara por el punto tocado. En primera persona siempre es el centro.
+## Colocación en la arista: al mirar hacia abajo desde el borde de un cubo, el bloque va al lado del cubo
+## donde estás parado (mismo nivel), no en el hueco de abajo; así se construye en línea.
+func _bridge(res: Dictionary, cam: Camera3D) -> Dictionary:
+	if res.is_empty() or sel == "" or not (sel in PLACEABLE):
+		return res
+	var fwd := -cam.global_transform.basis.z
+	if fwd.y > -0.5:
+		return res
+	var pp: Vector3 = player.global_position
+	var fy := floori(pp.y + 0.05)
+	var pc: Vector3i = res["place"]
+	if pc.y >= fy:
+		return res
+	var yaw: float = rig.yaw
+	var hx := -sin(yaw)
+	var hz := -cos(yaw)
+	var step := Vector3i.ZERO
+	if absf(hx) >= absf(hz):
+		step.x = 1 if hx > 0.0 else -1
+	else:
+		step.z = 1 if hz > 0.0 else -1
+	var cand := Vector3i(floori(pp.x), fy - 1, floori(pp.z)) + step
+	if blocks.has_block(cand) or terrain.solid_world(cand):
+		return res
+	res["place"] = cand
+	return res
+
+
 func _aim_at(pos: Vector2) -> Dictionary:
 	if fp != null and fp.active:
 		return _aim()   # primera persona: la mira fija del centro, como Minecraft
@@ -406,6 +452,9 @@ func _tap_interactable(pos: Vector2) -> bool:
 
 func _on_tap(pos: Vector2) -> void:
 	if not _can_act():
+		return
+	if sel == "mapa" and int(inv.get("mapa", 0)) > 0 and story != null and story.has_map():
+		story.open_map()
 		return
 	_lock()
 	var p := _view_center() if (fp != null and fp.active) else pos
@@ -473,11 +522,60 @@ func _on_hold_end() -> void:
 	holding = false
 
 
+## Centra el panel en pantalla y lo reduce si no cabe (evita que se desfase fuera de la vista).
+func _fit_panel(p: Control) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var ms := p.get_combined_minimum_size()
+	var key := [ms, vs]
+	if p.has_meta("fit") and p.get_meta("fit") == key:
+		return
+	p.set_meta("fit", key)
+	p.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	p.grow_horizontal = Control.GROW_DIRECTION_END
+	p.grow_vertical = Control.GROW_DIRECTION_END
+	p.size = ms
+	var k := minf(1.0, minf(vs.x * 0.96 / maxf(ms.x, 1.0), vs.y * 0.92 / maxf(ms.y, 1.0)))
+	p.pivot_offset = Vector2.ZERO
+	p.scale = Vector2(k, k)
+	p.position = (vs - ms * k) * 0.5
+
+
+func xp_need() -> float:
+	return 10.0 + float(xp_level) * 8.0
+
+
+func add_xp(n: float) -> void:
+	xp_points += n
+	while xp_points >= xp_need():
+		xp_points -= xp_need()
+		xp_level += 1
+		_toast("¡Nivel %d!" % xp_level)
+
+
+func _toggle_creative() -> void:
+	if creative == null or not player.control_enabled or panel_open:
+		return
+	creative.toggle()
+	creative_btn.text = "Superviv." if creative_on else "Creativo"
+	blocks_btn.visible = creative_on
+
+
+func _go_home() -> void:
+	if not player.control_enabled or panel_open or level._busy:
+		return
+	var y: int = terrain.column_top(0, 7)
+	player.global_position = Vector3(0.5, float(y) + 0.1, 7.5)
+	player.velocity = Vector3.ZERO
+	_toast("De vuelta en la cabaña")
+
+
 func _toggle_test() -> void:
 	if tester == null or not player.control_enabled or panel_open:
 		return
 	tester.toggle()
 	test_btn.text = "SALIR DE PRUEBAS" if test_mode else "PROBAR JUEGO"
+	story_btn.visible = test_mode
+	story_reset_btn.visible = test_mode
 
 
 func _toggle_quick() -> void:
@@ -513,13 +611,32 @@ func _build_ghost() -> void:
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.visible = false
 	level.add_child(ghost)
+	# contorno brillante para que se distinga siempre
+	var eb := LowPoly.Builder.new(true)
+	var th := 0.035
+	for ax in [-0.5, 0.5]:
+		for ay in [-0.5, 0.5]:
+			eb.add(LowPoly.box(Vector3(th, th, 1.0)), LowPoly.xf(Vector3(ax, ay, 0)), Color.WHITE)
+			eb.add(LowPoly.box(Vector3(th, 1.0, th)), LowPoly.xf(Vector3(ax, 0, ay)), Color.WHITE)
+			eb.add(LowPoly.box(Vector3(1.0, th, th)), LowPoly.xf(Vector3(0, ax, ay)), Color.WHITE)
+	ghost_edge_mat = StandardMaterial3D.new()
+	ghost_edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost_edge_mat.vertex_color_use_as_albedo = true
+	ghost_edge_mat.no_depth_test = true
+	ghost_edge_mat.albedo_color = Color(0.5, 1.0, 0.6)
+	var em := MeshInstance3D.new()
+	em.mesh = eb.build()
+	em.material_override = ghost_edge_mat
+	em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.add_child(em)
 
 
 func _show_ghost(cell: Vector3i, quiet: bool = false) -> void:
 	ghost_cell = cell
 	ghost_on = true
 	var why := _can_place(cell)
-	ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.38) if why == "" else Color(1.0, 0.3, 0.3, 0.38)
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.5) if why == "" else Color(1.0, 0.3, 0.3, 0.5)
+	ghost_edge_mat.albedo_color = Color(0.7, 1.0, 0.75) if why == "" else Color(1.0, 0.55, 0.55)
 	var tall := 2.0 if sel == "puerta" else (0.5 if sel == "puente" else 1.0)
 	ghost.scale = Vector3(1.0, tall, 1.0)
 	ghost.position = Vector3(cell) + Vector3(0.5, tall * 0.5, 0.5)
@@ -566,6 +683,15 @@ func _update_progress() -> void:
 
 
 ## Grietas progresivas en la cara apuntada (25 / 50 / 75 %) y anillo circular junto a la mira.
+class HomeIcon extends Control:
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-22, -2), c + Vector2(0, -22), c + Vector2(22, -2)]), Color(0.93, 0.55, 0.62))
+		draw_rect(Rect2(c + Vector2(-16, -2), Vector2(32, 22)), Color(0.98, 0.93, 0.8))
+		draw_rect(Rect2(c + Vector2(-5, 6), Vector2(10, 14)), Color(0.62, 0.45, 0.32))
+		draw_rect(Rect2(c + Vector2(-16, -2), Vector2(32, 22)), Color(0.45, 0.62, 0.45), false, 2.0)
+
+
 class Ring extends Control:
 	var stage := 0   # 0..4 cuartos
 
@@ -721,7 +847,7 @@ func _do_hit() -> void:
 			hunger.spend(0.03)
 		return
 	var used := _tool_for_target()
-	if used != "mano":
+	if used != "mano" and not creative_on:
 		wear(used, 1.0)
 	if hunger:
 		hunger.spend(0.14 if target["type"] == "voxel" else 0.1)
@@ -772,8 +898,9 @@ func _hit_cell(c: Vector3i) -> void:
 		BW.BAMBOO:
 			bc = Color(0.5, 0.76, 0.3)
 	_burst(ctr, bc)
-	if prog >= HP[cat]:
+	if prog >= HP[cat] or creative_on:
 		prog_block.erase(c)
+		add_xp(0.6)
 		if id == BW.CROP and farming != null:
 			farming.break_crop(c)
 			return
@@ -829,8 +956,9 @@ func _hit_voxel(v: Vector3i) -> void:
 	var prog: float = prog_voxel.get(v, 0.0) + float(pick[1])
 	var c: Vector3 = terrain.block_center(v)
 	_burst(c, DROP_COLOR.get(kind, Color(0.5, 0.34, 0.21)))
-	if prog >= HP[cat]:
+	if prog >= HP[cat] or creative_on:
 		prog_voxel.erase(v)
+		add_xp(0.6)
 		terrain.dig(v)
 		_clear_above(v)
 		_spawn_drop(kind, c + Vector3(0, 0.3, 0))
@@ -1314,6 +1442,7 @@ func _craft(id: String, station: String = "") -> void:
 			else:
 				inv[id] = int(inv.get(id, 0)) + r["gives"]
 			_toast("¡Hecho: " + _iname(id) + "!")
+			add_xp(3.0)
 	_refresh()
 
 
@@ -1468,19 +1597,87 @@ func _refresh() -> void:
 		eat_btn.text = "Comer " + _iname(sel)
 
 
+const JuliM := preload("res://scripts/world3d/juli_3d.gd")
+var prev_yaw := 3.54
+var prev_juli: Node3D
+
+
+func _make_preview() -> SubViewportContainer:
+	var box := SubViewportContainer.new()
+	box.custom_minimum_size = Vector2(230, 330)
+	box.stretch = true
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.size = Vector2i(230, 330)
+	box.add_child(vp)
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(1.0, 0.97, 0.95)
+	env.ambient_light_energy = 0.75
+	we.environment = env
+	vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, -30, 0)
+	vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 32.0
+	cam.position = Vector3(0, 0.95, 3.7)
+	vp.add_child(cam)
+	cam.current = true
+	prev_juli = JuliM.new()
+	vp.add_child(prev_juli)
+	prev_juli.rotation.y = prev_yaw
+	prev_juli.set_armor(equipped)
+	box.gui_input.connect(_prev_input)
+	return box
+
+
+func _prev_input(ev: InputEvent) -> void:
+	var dx := 0.0
+	if ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		dx = ev.relative.x
+	elif ev is InputEventScreenDrag:
+		dx = ev.relative.x
+	if dx != 0.0 and prev_juli != null and is_instance_valid(prev_juli):
+		prev_yaw += dx * 0.012
+		prev_juli.rotation.y = prev_yaw
+
+
+func _unequip_all() -> void:
+	for slot in equipped.keys().duplicate():
+		unequip(str(slot))
+
+
 func _fill_equipment() -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 16)
+	hb.add_child(_make_preview())
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(vb)
+	panel_list.add_child(hb)
+	var hint := Label.new()
+	hint.text = "Arrastra a Juli para girarla"
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.modulate = Color(1, 1, 1, 0.7)
+	vb.add_child(hint)
 	var any := false
 	for t in tools.keys():
 		if not tools[t] or not GearDB.is_armor(str(t)):
 			continue
 		any = true
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 10)
 		var l := Label.new()
 		var on: bool = equipped.get(GearDB.type_of(str(t)), "") == t
 		l.text = "%s%s" % [_iname(str(t)), "  (puesta)" if on else ""]
-		l.custom_minimum_size = Vector2(380, 0)
-		l.add_theme_font_size_override("font_size", 20)
+		l.custom_minimum_size = Vector2(230, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 19)
 		row.add_child(l)
 		var b := Button.new()
 		b.text = "Quitar" if on else "Ponerse"
@@ -1491,12 +1688,20 @@ func _fill_equipment() -> void:
 		else:
 			b.pressed.connect(equip.bind(str(t)))
 		row.add_child(b)
-		panel_list.add_child(row)
+		vb.add_child(row)
+	if any and not equipped.is_empty():
+		var ba := Button.new()
+		ba.text = "Quitar todo"
+		ba.focus_mode = Control.FOCUS_NONE
+		ba.add_theme_font_size_override("font_size", 19)
+		ba.pressed.connect(_unequip_all)
+		vb.add_child(ba)
 	if not any:
 		var e := Label.new()
 		e.text = "Aún no tienes armadura. Se forja en la Mesa o el Yunque."
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.add_theme_font_size_override("font_size", 20)
-		panel_list.add_child(e)
+		vb.add_child(e)
 
 
 func _fill_items() -> void:
@@ -1876,6 +2081,7 @@ func _check_discoveries() -> void:
 		if key != "" and (int(inv.get(key, 0)) > 0 or bool(tools.get(key, false))):
 			unlocked[r["id"]] = true
 			_toast("Receta nueva: " + _iname(str(r["id"])))
+			add_xp(5.0)
 		elif bool(tools.get(str(r["id"]), false)) or int(inv.get(str(r["id"]), 0)) > 0:
 			unlocked[r["id"]] = true
 
@@ -1963,7 +2169,7 @@ func _build_hud() -> void:
 	add_child(invui)
 	invui.setup(self)
 	hotbar = invui.build_hotbar(hud)
-	bag_btn = _top_button("Más espacio ▲", -340, -170, _toggle_panel)
+	bag_btn = _top_button("Más espacio", -340, -170, _toggle_panel)
 	bag_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bag_btn.offset_left = -95
 	bag_btn.offset_right = 95
@@ -1979,6 +2185,63 @@ func _build_hud() -> void:
 	test_btn.offset_bottom = 136
 	test_btn.add_theme_font_size_override("font_size", 20)
 	hud.add_child(test_btn)
+	vitals = load("res://scripts/world3d/vitals_3d.gd").new()
+	vitals.setup(self, hud)
+	creative = load("res://scripts/world3d/creative_3d.gd").new()
+	add_child(creative)
+	creative.setup(self, hud)
+	weather = load("res://scripts/world3d/weather_3d.gd").new()
+	add_child(weather)
+	weather.setup(self)
+	story = load("res://scripts/world3d/story_3d.gd").new()
+	add_child(story)
+	story.setup(self)
+	story_btn = _top_button("Aventura Candy", 0, 0, story.start)
+	story_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	story_btn.position = Vector2(14, 316)
+	story_btn.size = Vector2(190, 44)
+	story_btn.add_theme_font_size_override("font_size", 18)
+	story_btn.visible = false
+	hud.add_child(story_btn)
+	story_reset_btn = _top_button("Reiniciar aventura", 0, 0, story.reset_adventure)
+	story_reset_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	story_reset_btn.position = Vector2(14, 366)
+	story_reset_btn.size = Vector2(190, 44)
+	story_reset_btn.add_theme_font_size_override("font_size", 18)
+	story_reset_btn.visible = false
+	hud.add_child(story_reset_btn)
+	map_btn = _top_button("Mapa", 0, 0, story.open_map)
+	map_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	map_btn.position = Vector2(14, 416)
+	map_btn.size = Vector2(190, 44)
+	map_btn.add_theme_font_size_override("font_size", 18)
+	map_btn.visible = false
+	hud.add_child(map_btn)
+	creative_btn = _top_button("Creativo", 0, 0, _toggle_creative)
+	creative_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	creative_btn.position = Vector2(14, 172)
+	creative_btn.size = Vector2(124, 44)
+	creative_btn.add_theme_font_size_override("font_size", 18)
+	hud.add_child(creative_btn)
+	blocks_btn = _top_button("Bloques", 0, 0, creative.open)
+	blocks_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	blocks_btn.position = Vector2(14, 224)
+	blocks_btn.size = Vector2(124, 44)
+	blocks_btn.add_theme_font_size_override("font_size", 18)
+	blocks_btn.visible = false
+	hud.add_child(blocks_btn)
+	home_btn = Button.new()
+	home_btn.focus_mode = Control.FOCUS_NONE
+	home_btn.position = Vector2(14, 100)
+	home_btn.custom_minimum_size = Vector2(64, 64)
+	home_btn.size = Vector2(64, 64)
+	home_btn.theme = invui.theme
+	home_btn.pressed.connect(_go_home)
+	var hi := HomeIcon.new()
+	hi.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	home_btn.add_child(hi)
+	hud.add_child(home_btn)
 	hud.add_child(bag_btn)
 	candy_btn = _top_button("Candy: Ven", -640, -460, _toggle_candy)
 	hud.add_child(candy_btn)
@@ -2141,6 +2404,9 @@ func _toast(text: String) -> void:
 func _toggle_candy() -> void:
 	var c = level.get("candy")
 	if c == null or not c.has_method("set_stay"):
+		return
+	if story != null and story.state >= story.CANDY_TAKEN:
+		_toast("Candy no está: se la llevaron")
 		return
 	c.set_stay(not c.stay)
 	candy_btn.text = "Candy: Quieta" if c.stay else "Candy: Ven"

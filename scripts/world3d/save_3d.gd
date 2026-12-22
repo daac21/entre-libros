@@ -83,6 +83,8 @@ func save_game() -> void:
 		"inv": survival.inv, "tools": survival.tools, "sel": survival.sel,
 		"time": daynight.t if daynight else 0.12,
 		"hunger": survival.hunger.value if survival.hunger else 100.0,
+		"xp": [survival.xp_points, survival.xp_level],
+		"season": survival.weather.export() if survival.weather else {},
 		"farm": survival.farming.export() if survival.farming else {},
 		"cook": survival.cooking.export() if survival.cooking else {},
 		"slots": survival.invui.export() if survival.invui else {},
@@ -144,6 +146,11 @@ func load_game() -> void:
 	survival.unlocked.clear()
 	for u in data.get("unlocked", []):
 		survival.unlocked[str(u)] = true
+	if survival.weather:
+		survival.weather.import_data(data.get("season", {}))
+	var xd: Array = data.get("xp", [0.0, 1])
+	survival.xp_points = float(xd[0])
+	survival.xp_level = int(xd[1])
 	if survival.hunger:
 		survival.hunger.set_value(float(data.get("hunger", 100.0)))
 	if survival.farming:

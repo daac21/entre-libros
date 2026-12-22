@@ -69,4 +69,11 @@ static func build(blocks: Node3D, terrain: Node3D, surv: Node) -> void:
 	var cc := Vector3i(X0 + 1, b + 1, 1)
 	_put(blocks, cc.x, cc.y, cc.z, BW.CHEST)
 	surv.chests[cc] = {}
+	# camino de bloques (se pueden romper y recoger) hacia la casa
+	var Cb := preload("res://scripts/world3d/cabin_builder.gd")
+	for z in range(5, 27):
+		var px := roundi(Cb.path_x(float(z)))
+		var py: int = terrain.column_top(px, z)
+		if not blocks.has_block(Vector3i(px, py, z)):
+			_put(blocks, px, py, z, BW.PATH)
 	blocks.flush()

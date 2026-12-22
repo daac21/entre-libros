@@ -37,7 +37,7 @@ const LEVEL_MULT := [1.0, 1.12, 1.25, 1.4]
 # Pasos de los minijuegos (ver cooking_3d.gd). kind: marcador · medidor · toques · alterna · secuencia
 const STEPS := {
 	"lavar": {"kind": "toques", "title": "Lavar", "hint": "Toca FROTAR lo más rápido que puedas", "btn": "Frotar", "n": 14, "time": 6.0},
-	"mezclar": {"kind": "alterna", "title": "Mezclar", "hint": "Alterna ◀ y ▶ sin parar", "n": 12, "time": 8.0},
+	"mezclar": {"kind": "alterna", "title": "Mezclar", "hint": "Alterna < y > sin parar", "n": 12, "time": 8.0},
 	"emplatar": {"kind": "secuencia", "title": "Emplatar", "hint": "Toca los círculos en orden: 1, 2, 3...", "n": 3, "time": 8.0},
 	"pelar": {"kind": "marcador", "title": "Pelar", "hint": "Toca PELAR cuando el marcador esté en la zona verde", "btn": "Pelar", "n": 3, "speed": 0.9, "zone": 0.22},
 	"cortar": {"kind": "marcador", "title": "Cortar", "hint": "Toca CORTAR justo en la zona verde", "btn": "Cortar", "n": 4, "speed": 1.2, "zone": 0.15},

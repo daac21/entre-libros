@@ -68,7 +68,7 @@ static func terrain_height(x: float, z: float, n: FastNoiseLite) -> float:
 	var l := lake_dist(x, z)
 	if l < 1.35:
 		var lw := 1.0 - smoothf(0.55, 1.35, l)
-		r = lerpf(r, -1.35, lw)
+		r = lerpf(r, -3.4, lw)
 	return r
 
 
@@ -430,13 +430,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	var out := {"lights": [], "page_points": [], "trees": []}
 	var b := LP.Builder.new(true)
 	var em := LP.Builder.new(true)
-	# --- camino de piedras
-	var z := 5.2
-	while z < 27.0:
-		var r := rng.randf_range(0.42, 0.62)
-		var px := path_x(z) + rng.randf_range(-0.12, 0.12)
-		b.add(LP.cyl(r, r * 1.05, 0.1, 7), LP.xf(Vector3(px, 0.03, z), Vector3(0, rng.randf() * 90.0, 0)), Color(0.60, 0.60, 0.66).lerp(Color(0.45, 0.5, 0.5), rng.randf()))
-		z += rng.randf_range(0.85, 1.1)
+	# (el camino de piedras ahora son bloques reales: cabin_blocks.gd)
 	# --- cerca baja a los lados del camino
 	for side in [-1.0, 1.0]:
 		var fz := 6.0
@@ -445,6 +439,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 			b.add(LP.box(Vector3(0.14, 1.0, 0.14)), LP.xf(Vector3(fx, 0.5, fz)), PLANK.darkened(0.15))
 			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.8, fz + 1.0)), PLANK)
 			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.45, fz + 1.0)), PLANK)
+			LP.box_collider(parent, Vector3(fx, 0.7, fz + 1.0), Vector3(0.3, 1.4, 2.0))
 			fz += 2.0
 	# --- letrero con flechas
 	var sg: Vector3 = POI["sign"]

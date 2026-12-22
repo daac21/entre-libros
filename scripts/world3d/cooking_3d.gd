@@ -259,8 +259,8 @@ func _show_step() -> void:
 			s_n = int(step["n"])
 			s_limit = float(step["time"]) * mult
 			expect = 0
-			var bl := _btn("◀", Vector2(70, 50), Vector2(210, 110), 44)
-			var br := _btn("▶", Vector2(340, 50), Vector2(210, 110), 44)
+			var bl := _btn("<", Vector2(70, 50), Vector2(210, 110), 44)
+			var br := _btn(">", Vector2(340, 50), Vector2(210, 110), 44)
 			bl.button_down.connect(_on_alt.bind(0))
 			br.button_down.connect(_on_alt.bind(1))
 			alt_btns = [bl, br]

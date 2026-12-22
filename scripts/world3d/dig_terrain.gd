@@ -42,6 +42,9 @@ const TERRAIN_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 varying vec3 wp;
+varying float up;
+uniform vec3 season_tint = vec3(1.0);
+uniform float snow = 0.0;
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -55,6 +58,7 @@ float vn(vec2 p) {
 }
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	up = NORMAL.y;
 }
 void fragment() {
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
@@ -65,6 +69,9 @@ void fragment() {
 	float detail = (speck - 0.5) * 0.24 + (blades - 0.5) * 0.34 + (patch - 0.5) * 0.28;
 	vec3 col = base * (1.0 + detail * fade);
 	col *= mix(vec3(1.0), vec3(1.10, 1.04, 0.84), patch * fade * 0.55);
+	col *= season_tint;
+	float sn = snow * smoothstep(0.55, 0.85, up);
+	col = mix(col, vec3(0.86, 0.90, 1.0), sn);
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
 }

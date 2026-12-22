@@ -260,6 +260,9 @@ func _v(st: SurfaceTool, p: Vector3, l: float) -> void:
 	st.add_vertex(p)
 
 
+var _uw: ColorRect
+
+
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
@@ -278,6 +281,42 @@ func _physics_process(delta: float) -> void:
 	_wade = move_toward(_wade, 1.0 if wading else 0.0, delta * 4.0)
 	var f := lerpf(1.0, 0.55, _wade)
 	player.speed_mods["agua"] = f
+	# natación: en agua profunda Juli flota; SALTAR sube, BAJAR (o C) baja
+	var in_zone := CabinBuilder.lake_dist(pos.x, pos.z) < 1.4 or m >= 44.0
+	var wy := CabinBuilder.WATER_Y
+	player.water_y = wy
+	var was: bool = player.swim
+	if in_zone and not player.flying:
+		if not was and pos.y < wy - 0.95:
+			player.swim = true
+		elif was and pos.y >= wy - 0.6:
+			player.swim = false
+	else:
+		player.swim = false
+	if player.swim != was and player.touch != null:
+		player.touch.fly_buttons = player.swim or (survival != null and bool(survival.get("creative_on")))
+	if player.swim:
+		player.speed_mods["agua"] = 0.7
+	_underwater(in_zone and _cam_y() < wy)
+
+
+func _cam_y() -> float:
+	var cam := get_viewport().get_camera_3d()
+	return cam.global_position.y if cam != null else 99.0
+
+
+func _underwater(on: bool) -> void:
+	if _uw == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 2
+		add_child(cl)
+		_uw = ColorRect.new()
+		_uw.color = Color(0.12, 0.42, 0.68, 0.38)
+		_uw.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_uw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_uw.visible = false
+		cl.add_child(_uw)
+	_uw.visible = on
 
 
 ## Cascada: acantilado de roca al oeste del lago + lámina de agua animada + bruma (sin partículas).
