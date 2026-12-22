@@ -38,10 +38,16 @@ const STOVE := 23
 const PREP := 24
 const FURNACE := 25
 const ANVIL := 26
+const BED := 27
+const CHAIR := 28
+const SHELF := 29
+const DCHEST := 30
+const BARREL := 31
+const BOX := 32
 const FARM_H := 0.9
 
 # ¿tapa las caras vecinas?
-const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false]
+const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
 const CS := 16
 const AO_LV := [0.5, 0.7, 0.86, 1.0]
 const FN := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
@@ -283,6 +289,18 @@ func drop_of(id: int) -> String:
 			return "fundicion"
 		ANVIL:
 			return "yunque"
+		BED:
+			return "cama"
+		CHAIR:
+			return "silla"
+		SHELF:
+			return "estante"
+		DCHEST:
+			return "cofre_doble"
+		BARREL:
+			return "barril"
+		BOX:
+			return "caja"
 		LEAVES:
 			var r := _rng.randf()
 			if r < 0.4:
@@ -381,7 +399,10 @@ func _gen_trees(key: Vector2i) -> void:
 			count = 2
 		WorldGen.ARENA:
 			count = 1
-	var extra := 0 if WorldGen.biome(cxw, czw) == WorldGen.MONTANA else 2   # intentos extra: manglares en las orillas
+		WorldGen.NIEVE:
+			count = 3
+	var bio0 := WorldGen.biome(cxw, czw)
+	var extra := 0 if (bio0 == WorldGen.MONTANA or bio0 == WorldGen.OCEANO) else 2   # intentos extra: manglares en las orillas
 	if count + extra == 0:
 		return
 	generating = true
@@ -395,7 +416,7 @@ func _gen_trees(key: Vector2i) -> void:
 			continue
 		var bio := WorldGen.biome(float(wx) + 0.5, float(wz) + 0.5)
 		var only_mangrove := n >= count
-		if only_mangrove and (bio == WorldGen.ARENA or bio == WorldGen.MONTANA):
+		if only_mangrove and (bio == WorldGen.ARENA or bio == WorldGen.MONTANA or bio == WorldGen.NIEVE or bio == WorldGen.OCEANO):
 			continue
 		var t0: int = terrain.column_top(wx, wz)
 		var t1: int = terrain.column_top(wx + 1, wz)
@@ -417,6 +438,8 @@ func _gen_trees(key: Vector2i) -> void:
 			kind = Species.MANGROVE
 		elif shore and kr2 < 0.7:
 			kind = Species.MANGROVE
+		elif bio == WorldGen.NIEVE:
+			kind = Species.DARK
 		elif bio == WorldGen.MONTANA:
 			if t0 > 15:
 				continue
@@ -696,6 +719,8 @@ func _emit_block(p: Vector3i) -> void:
 			_emit_farm(p, param)
 		FRIDGE, FREEZER, OVEN, STOVE, PREP, FURNACE, ANVIL:
 			_emit_appliance(p, id, param)
+		BED, CHAIR, SHELF, DCHEST, BARREL, BOX:
+			_emit_furniture(p, id, param)
 		CROP:
 			_emit_crop(p, param)
 		_:
@@ -944,6 +969,69 @@ func _emit_appliance(p: Vector3i, id: int, param: int) -> void:
 	_emit_box_t(p, lo, hi, tiles)
 
 
+## Muebles: se dibujan en coordenadas locales (frente = +Z) y se giran según param (0 +Z · 1 -Z · 2 +X · 3 -X).
+func _fbox(p: Vector3i, lo: Vector3, hi: Vector3, param: int, tiles: Array) -> void:
+	var a := lo
+	var b := hi
+	match param & 3:
+		1:
+			a = Vector3(1.0 - hi.x, lo.y, 1.0 - hi.z)
+			b = Vector3(1.0 - lo.x, hi.y, 1.0 - lo.z)
+		2:
+			a = Vector3(lo.z, lo.y, 1.0 - hi.x)
+			b = Vector3(hi.z, hi.y, 1.0 - lo.x)
+		3:
+			a = Vector3(1.0 - hi.z, lo.y, lo.x)
+			b = Vector3(1.0 - lo.z, hi.y, hi.x)
+	var front: int = [2, 3, 0, 1][param & 3]
+	var tl: Array = tiles.duplicate()
+	if tl.size() == 7:           # el 7.º elemento es la cara delantera
+		var ft: int = tl[6]
+		tl.resize(6)
+		tl[front] = ft
+	_emit_box_t(p, a, b, tl)
+
+
+func _emit_furniture(p: Vector3i, id: int, param: int) -> void:
+	var W := Atlas.PLANK
+	var w6 := [W, W, W, W, W, W]
+	match id:
+		BED:
+			_fbox(p, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.3, 1.0), param, w6)
+			var bl := Atlas.BLANKET
+			_fbox(p, Vector3(0.04, 0.3, 0.04), Vector3(0.96, 0.52, 0.96), param, [bl, bl, bl, bl, bl, bl])
+			var q := Atlas.QUARTZ
+			_fbox(p, Vector3(0.12, 0.52, 0.06), Vector3(0.88, 0.64, 0.36), param, [q, q, q, q, q, q])
+			_fbox(p, Vector3(0.0, 0.3, 0.0), Vector3(1.0, 0.85, 0.06), param, w6)
+		CHAIR:
+			_fbox(p, Vector3(0.15, 0.4, 0.15), Vector3(0.85, 0.5, 0.85), param, w6)
+			_fbox(p, Vector3(0.15, 0.0, 0.15), Vector3(0.27, 0.4, 0.27), param, w6)
+			_fbox(p, Vector3(0.73, 0.0, 0.15), Vector3(0.85, 0.4, 0.27), param, w6)
+			_fbox(p, Vector3(0.15, 0.0, 0.73), Vector3(0.27, 0.4, 0.85), param, w6)
+			_fbox(p, Vector3(0.73, 0.0, 0.73), Vector3(0.85, 0.4, 0.85), param, w6)
+			_fbox(p, Vector3(0.15, 0.5, 0.15), Vector3(0.85, 1.05, 0.27), param, w6)
+		DCHEST:
+			var cs := Atlas.CHEST_SIDE
+			var ct := Atlas.CHEST_TOP
+			var mt := Atlas.METAL
+			_fbox(p, Vector3(0.0, 0.0, 0.04), Vector3(1.0, 0.82, 0.96), param, [cs, cs, cs, cs, ct, ct])
+			_fbox(p, Vector3(0.47, 0.82, 0.04), Vector3(0.53, 0.88, 0.96), param, [mt, mt, mt, mt, mt, mt])
+			_fbox(p, Vector3(0.2, 0.55, 0.96), Vector3(0.32, 0.72, 1.0), param, [mt, mt, mt, mt, mt, mt])
+			_fbox(p, Vector3(0.68, 0.55, 0.96), Vector3(0.8, 0.72, 1.0), param, [mt, mt, mt, mt, mt, mt])
+		BARREL:
+			var lt := Atlas.LOG_TOP
+			var mm := Atlas.METAL
+			_fbox(p, Vector3(0.12, 0.0, 0.12), Vector3(0.88, 1.0, 0.88), 0, [W, W, W, W, lt, lt])
+			_fbox(p, Vector3(0.09, 0.18, 0.09), Vector3(0.91, 0.27, 0.91), 0, [mm, mm, mm, mm, mm, mm])
+			_fbox(p, Vector3(0.09, 0.73, 0.09), Vector3(0.91, 0.82, 0.91), 0, [mm, mm, mm, mm, mm, mm])
+		BOX:
+			var cr := Atlas.CRATE
+			_fbox(p, Vector3(0.1, 0.0, 0.1), Vector3(0.9, 0.8, 0.9), 0, [cr, cr, cr, cr, cr, cr])
+		SHELF:
+			var sf := Atlas.SHELF_FRONT
+			_fbox(p, Vector3(0.02, 0.0, 0.1), Vector3(0.98, 1.0, 0.96), param, [W, W, W, W, W, W, sf])
+
+
 func _emit_box_t(p: Vector3i, lo: Vector3, hi: Vector3, tiles: Array) -> void:
 	_has_s = true
 	var o := Vector3(p)
@@ -1052,6 +1140,14 @@ func _emit_plant(p: Vector3i, param: int) -> void:
 			_emit_boxc(p, Vector3(cx - 0.38, 0.0, cz - 0.38), Vector3(cx + 0.38, 0.7, cz + 0.38), Atlas.BERRY, jc)
 		9:
 			_emit_cross(p, Atlas.LUMI, cx, cz, 0.45, 0.8, Color.WHITE, true)
+		10:
+			_emit_cross(p, Atlas.FERN, cx, cz, 0.5, 1.15, Color(0.55 * j, 1.0 * j, 0.85 * j), false)
+		11, 12:
+			var ct := Atlas.CORAL_PINK if param == 11 else Atlas.CORAL_ORANGE
+			_emit_box(p, Vector3(cx - 0.12, 0.0, cz - 0.12), Vector3(cx + 0.12, 0.55, cz + 0.12), ct)
+			_emit_box(p, Vector3(cx + 0.1, 0.0, cz - 0.05), Vector3(cx + 0.3, 0.32, cz + 0.12), ct)
+			_emit_box(p, Vector3(cx - 0.3, 0.0, cz + 0.02), Vector3(cx - 0.12, 0.4, cz + 0.22), ct)
+			_emit_box(p, Vector3(cx - 0.05, 0.55, cz - 0.05), Vector3(cx + 0.07, 0.78, cz + 0.07), ct)
 
 
 ## Dos planos cruzados (hierba, helechos...). glow = material sin sombreado (brilla de noche).
@@ -1096,6 +1192,10 @@ func plant_drop(param: int) -> String:
 			return "bayas"
 		9:
 			return "planta_luminosa"
+		10:
+			return "fibra" if r < 0.7 else ""
+		11, 12:
+			return "coral"
 	return ""
 
 
@@ -1136,10 +1236,14 @@ func _gen_plants(key: Vector2i) -> void:
 				sp = 5 if (roll < 0.3 and tmp > 0.25) else (0 if roll < 0.4 else -1)
 			elif bio == WorldGen.MONTANA:
 				sp = 3 if roll < 0.3 else (0 if roll < 0.45 else -1)
+			elif bio == WorldGen.NIEVE:
+				sp = 1 if roll < 0.08 else (3 if roll < 0.14 else -1)
+			elif bio == WorldGen.OCEANO:
+				sp = 10 if roll < 0.35 else (11 if roll < 0.48 else (12 if roll < 0.6 else -1))
 		if sp < 0:
 			continue
 		var top: int = terrain.column_top(wx, wz)
-		if top < 1:
+		if top < 1 and sp < 10:
 			continue
 		var cell := Vector3i(wx, top, wz)
 		if blocks.has(cell):
@@ -1148,8 +1252,38 @@ func _gen_plants(key: Vector2i) -> void:
 		if pending_rem.has(cell):
 			continue
 		set_block(cell, PLANT, sp, false)
+	_gen_cave_life(key, rng)
 	generating = false
 	flush()
+
+
+## Cuevas con vida: musgo, helechos, hongos y plantas luminosas sobre el suelo de las cuevas.
+func _gen_cave_life(key: Vector2i, rng: RandomNumberGenerator) -> void:
+	terrain._ensure_regions(key.x, key.y)
+	var cc: Dictionary = terrain.chunk_carved.get(key, {})
+	if cc.is_empty():
+		return
+	var placed := 0
+	for v in cc.keys():
+		if placed >= 40:
+			break
+		if rng.randf() > 0.07:
+			continue
+		var below := Vector3i(v.x, v.y - 1, v.z)
+		if cc.has(below) or terrain.carved.has(below) or terrain.dug.has(below):
+			continue
+		if v.y - 1 < terrain.KMIN + 1 or terrain.dug.has(v):
+			continue
+		var r := rng.randf()
+		var sp := 9 if r < 0.35 else (3 if r < 0.65 else (1 if r < 0.85 else 4))
+		var cell := Vector3i(v.x - 42, v.y, v.z - 42)
+		if blocks.has(cell):
+			continue
+		base[cell] = make(PLANT, sp)
+		if pending_rem.has(cell):
+			continue
+		set_block(cell, PLANT, sp, false)
+		placed += 1
 
 
 ## Bambú silvestre: grupos en bosques húmedos y orillas de río. Crece solo con el tiempo.

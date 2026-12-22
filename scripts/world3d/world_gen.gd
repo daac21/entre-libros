@@ -9,6 +9,8 @@ const PRADERA := 1
 const BOSQUE := 2
 const MONTANA := 3
 const ARENA := 4
+const NIEVE := 5      # tundra nevada
+const OCEANO := 6     # mar profundo con corales y algas
 
 static var _nh: FastNoiseLite
 static var _nr: FastNoiseLite
@@ -48,6 +50,20 @@ static func mount(x: float, z: float) -> float:
 	return smoothstep(0.15, 0.55, _nh.get_noise_2d(x, z))
 
 
+## 0..1: cuánto es mar profundo (polo opuesto a las montañas).
+static func ocean(x: float, z: float) -> float:
+	_ensure()
+	return (1.0 - smoothstep(-0.42, -0.26, _nh.get_noise_2d(x, z))) * smoothstep(60.0, 95.0, maxf(absf(x), absf(z)))
+
+
+## 0..1: desierto (para las dunas).
+static func desert_w(x: float, z: float) -> float:
+	_ensure()
+	var t := _nt.get_noise_2d(x, z)
+	var w := _nm.get_noise_2d(x, z)
+	return smoothstep(0.2, 0.3, t) * (1.0 - smoothstep(0.1, 0.2, w)) * (1.0 - mount(x, z))
+
+
 static func mainland(x: float, z: float) -> float:
 	_ensure()
 	var r := _nr.get_noise_2d(x, z) * 1.3 + _nr.get_noise_2d(x * 2.7 + 50.0, z * 2.7) * 0.35
@@ -57,6 +73,8 @@ static func mainland(x: float, z: float) -> float:
 	var ridge := 1.0 - absf(_nrd.get_noise_2d(x, z))
 	var hh := maxf(1.4 + r + m * peak * (0.7 + 0.5 * ridge * ridge), 0.3)
 	hh = lerpf(hh, -3.0, river(x, z))
+	hh += desert_w(x, z) * 1.6 * (_nrg.get_noise_2d(x * 1.5, z * 1.5) + 0.3)       # dunas
+	hh = lerpf(hh, -4.6 + _nr.get_noise_2d(x, z) * 0.9, ocean(x, z))               # mar
 	hh = _crater(x, z, hh)
 	hh = _ravine(x, z, hh, m)
 	return hh
@@ -132,6 +150,10 @@ static func biome(x: float, z: float) -> int:
 		return MONTANA
 	var t := _nt.get_noise_2d(x, z)
 	var w := _nm.get_noise_2d(x, z)
+	if blend(x, z) > 0.6 and ocean(x, z) > 0.5:
+		return OCEANO
+	if t < -0.3 and w < 0.25:
+		return NIEVE
 	if t > 0.25 and w < 0.15:
 		return ARENA
 	if w > -0.05:
@@ -152,6 +174,10 @@ static func biome_color(col: Color, a: Vector3, b: Vector3, c: Vector3) -> Color
 			target = Color(0.40, 0.70, 0.26).lerp(Color(0.52, 0.78, 0.30), t)
 		BOSQUE:
 			target = Color(0.16, 0.42, 0.20).lerp(Color(0.24, 0.53, 0.24), t)
+		NIEVE:
+			target = Color(0.93, 0.96, 0.99).lerp(Color(0.80, 0.86, 0.94), t)
+		OCEANO:
+			target = Color(0.80, 0.74, 0.52).lerp(Color(0.66, 0.70, 0.62), t)
 		ARENA:
 			target = Color(0.86, 0.76, 0.50).lerp(Color(0.78, 0.66, 0.42), t)
 		_:

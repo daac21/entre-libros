@@ -140,6 +140,8 @@ func _col(wx: float, wz: float) -> Color:
 			return Color(0.95, 0.96, 1.0)
 		var g := clampf(0.45 + h / 80.0, 0.4, 0.8)
 		return Color(g, g * 0.97, g * 0.92)
+	if b == WorldGen.NIEVE:
+		return Color(0.92, 0.95, 0.99)
 	if b == WorldGen.ARENA:
 		return Color(0.93, 0.85, 0.55)
 	if b == WorldGen.BOSQUE:

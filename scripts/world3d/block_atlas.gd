@@ -4,7 +4,7 @@ extends RefCounted
 
 const TILE := 32
 const COLS := 4
-const ROWS := 15
+const ROWS := 16
 const DIRT := 0
 const STONE := 1
 const LOG_SIDE := 2
@@ -64,6 +64,11 @@ const STOVE_TOP := 55
 const PREP_TOP := 56
 const METAL := 57
 const VINE := 58
+const BLANKET := 59
+const SHELF_FRONT := 60
+const CRATE := 61
+const CORAL_PINK := 62
+const CORAL_ORANGE := 63
 
 static var _tex: ImageTexture
 static var _mat_op: StandardMaterial3D
@@ -526,6 +531,35 @@ static func _gen(t: int) -> Image:
 						if fd < 3.8:
 							var fs := 0.8 + 0.2 * clampf((fb.x - float(x) + fb.y - float(y)) / 6.0 + 0.5, 0.0, 1.0)
 							c = Color(fs, fs, fs)
+				BLANKET:
+					var bw := 0.9 + rng.randf() * 0.1
+					c = Color(0.85 * bw, 0.25 * bw, 0.32 * bw)
+					if (x + y) % 8 < 2:
+						c = Color(0.95 * bw, 0.55 * bw, 0.6 * bw)
+					if x < 1 or x > 30 or y < 1 or y > 30:
+						c = _m(c, 0.8)
+				CORAL_PINK, CORAL_ORANGE:
+					var cb := Color(1.0, 0.45, 0.62) if t == CORAL_PINK else Color(1.0, 0.6, 0.25)
+					var cv := n2.get_noise_2d(x * 1.2, y * 1.2) * 0.5 + 0.5
+					c = _m(cb, 0.78 + cv * 0.3)
+					if (x % 6 == 3 and y % 6 == 3):
+						c = _m(cb, 1.2)
+				CRATE:
+					c = _m(Color(0.72, 0.52, 0.3), 0.9 + rng.randf() * 0.15)
+					if x < 3 or x > 28 or y < 3 or y > 28 or absi(x - y) < 2 or absi(x + y - 31) < 2:
+						c = _m(Color(0.5, 0.34, 0.18), 0.95 + rng.randf() * 0.08)
+				SHELF_FRONT:
+					c = Color(0.52, 0.36, 0.2)
+					c = _m(c, 0.92 + rng.randf() * 0.1)
+					var sy := y % 11
+					if sy >= 2 and sy <= 9 and y < 33 and x >= 2 and x <= 29:
+						var bk := (x / 3 + y / 11) % 5
+						var bcols := [Color(0.8, 0.2, 0.2), Color(0.2, 0.45, 0.8), Color(0.25, 0.65, 0.35), Color(0.9, 0.75, 0.25), Color(0.6, 0.3, 0.7)]
+						c = _m(bcols[bk], 0.85 + float((x * 7 + y) % 3) * 0.06)
+						if x % 3 == 2:
+							c = _m(c, 0.7)
+					if sy == 0 or sy == 1 or sy == 10:
+						c = Color(0.4, 0.27, 0.14)
 				METAL:
 					var mv := 0.84 + 0.10 * (n2.get_noise_2d(x * 0.2, y * 3.0) * 0.5 + 0.5) + rng.randf() * 0.02
 					c = Color(mv, mv, mv * 1.03)

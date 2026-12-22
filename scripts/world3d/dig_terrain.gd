@@ -239,8 +239,10 @@ func kind_of(v: Vector3i) -> String:
 		var wz := float(v.z) - HALF
 		if WorldGen.blend(wx, wz) > 0.6:
 			var bio := WorldGen.biome(wx, wz)
-			if bio == WorldGen.ARENA:
+			if bio == WorldGen.ARENA or bio == WorldGen.OCEANO:
 				return "arena"
+			if bio == WorldGen.NIEVE:
+				return "hielo"
 			if bio == WorldGen.MONTANA and v.y >= 16:
 				return "hielo"
 	return "piedra" if v.y <= maxi(STONE_K, kt(v.x, v.z) - 5) else "tierra"

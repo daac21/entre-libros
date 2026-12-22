@@ -337,6 +337,7 @@ func _spawn_enemies() -> Array:
 	for i in kinds.size():
 		var e := Enemy.new()
 		e.kind = kinds[i]
+		e.breaker = s
 		e.controlled = true
 		s.level.add_child(e)
 		e.global_position = ship.global_position + Vector3(0, -2.6, 0)

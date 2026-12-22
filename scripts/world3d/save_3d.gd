@@ -79,7 +79,7 @@ func save_game() -> void:
 	var pp: Vector3 = level.player.global_position
 	var data := {
 		"version": VERSION,
-		"add": add, "rem": rem, "dug": dug, "chests": ch,
+		"add": add, "rem": rem, "dug": dug, "chests": ch, "boxes": survival.carried_boxes,
 		"inv": survival.inv, "tools": survival.tools, "sel": survival.sel,
 		"time": daynight.t if daynight else 0.12,
 		"hunger": survival.hunger.value if survival.hunger else 100.0,
@@ -137,6 +137,12 @@ func load_game() -> void:
 		for k in c["items"].keys():
 			items[k] = int(c["items"][k])
 		survival.chests[_v3(c["p"])] = items
+	survival.carried_boxes.clear()
+	for bx in data.get("boxes", []):
+		var bi := {}
+		for k in bx.keys():
+			bi[k] = int(bx[k])
+		survival.carried_boxes.append(bi)
 	survival.inv.clear()
 	for k in data.get("inv", {}).keys():
 		survival.inv[k] = int(data["inv"][k])

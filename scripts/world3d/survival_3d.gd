@@ -22,6 +22,12 @@ var RECIPES := [
 	{"id": "puente", "gives": 4, "need": {"tablon": 3, "vara": 2}},
 	{"id": "mesa", "gives": 1, "need": {"tablon": 4}},
 	{"id": "puerta", "gives": 1, "need": {"tablon": 6}},
+	{"id": "cama", "gives": 1, "need": {"tablon": 3, "hilo": 4, "pigmento": 1}},
+	{"id": "silla", "gives": 1, "need": {"tablon": 3, "vara": 2}},
+	{"id": "cofre_doble", "gives": 1, "need": {"cofre": 2, "tablon": 4}},
+	{"id": "barril", "gives": 1, "need": {"tablon": 7, "vara": 2}},
+	{"id": "caja", "gives": 1, "need": {"tablon": 4, "vara": 2}},
+	{"id": "estante", "gives": 1, "need": {"tablon": 6, "vara": 2}},
 	{"id": "casa", "gives": 1, "need": {"tablon": 24, "rampa": 4, "ventana": 2}},
 	{"id": "hacha", "tool": true, "need": {"vara": 2, "tablon": 3}},
 	{"id": "pala", "tool": true, "need": {"vara": 2, "tablon": 2}},
@@ -47,18 +53,18 @@ const BookUI := preload("res://scripts/world3d/recipe_book_ui.gd")
 const NAMES := {"tronco": "Tronco", "tablon": "Tablón", "vara": "Vara", "semilla": "Semilla", "piedra": "Piedra",
 	"tierra": "Tierra", "carbon": "Carbón", "cobre": "Cobre", "diamante": "Diamante", "rampa": "Rampa de techo",
 	"ventana": "Ventana", "antorcha": "Antorcha", "pigmento": "Pigmento rosa", "cofre": "Cofre rosa", "flor_rosa": "Flor rosa", "flor_amarilla": "Flor amarilla",
-	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
+	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "cama": "Cama", "cofre_doble": "Cofre doble", "barril": "Barril", "caja": "Caja transportable", "silla": "Silla", "estante": "Estante", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
 const PLACEABLE := ["tronco", "tablon", "piedra", "tierra", "rampa", "ventana", "antorcha", "semilla", "cofre",
-	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque"]
+	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque", "cama", "silla", "estante", "cofre_doble", "barril", "caja"]
 const FLOWER_ITEMS := ["flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
 const ITEM_BLOCK := {"tronco": BW.LOG, "tablon": BW.PLANK, "piedra": BW.STONE, "tierra": BW.DIRT,
 	"rampa": BW.RAMP, "ventana": BW.GLASS, "antorcha": BW.TORCH, "cofre": BW.CHEST, "camino": BW.PATH, "puente": BW.BRIDGE, "mesa": BW.TABLE,
-	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP, "fundicion": BW.FURNACE, "yunque": BW.ANVIL}
+	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP, "fundicion": BW.FURNACE, "yunque": BW.ANVIL, "cama": BW.BED, "silla": BW.CHAIR, "estante": BW.SHELF, "cofre_doble": BW.DCHEST, "barril": BW.BARREL, "caja": BW.BOX}
 const DROP_COLOR := {"tronco": Color(0.45, 0.3, 0.17), "tablon": Color(0.75, 0.55, 0.32), "piedra": Color(0.55, 0.56, 0.62),
 	"tierra": Color(0.5, 0.34, 0.21), "carbon": Color(0.15, 0.15, 0.17), "cobre": Color(0.8, 0.46, 0.25),
 	"diamante": Color(0.4, 0.92, 0.95), "rampa": Color(0.4, 0.36, 0.66), "ventana": Color(0.7, 0.88, 0.98),
 	"antorcha": Color(1.0, 0.7, 0.25), "vara": Color(0.5, 0.32, 0.18), "pigmento": Color(1.0, 0.45, 0.70), "flor_rosa": Color(1.0, 0.45, 0.70), "flor_amarilla": Color(1.0, 0.86, 0.2),
-	"flor_azul": Color(0.35, 0.55, 1.0), "flor_roja": Color(0.92, 0.18, 0.18), "camino": Color(0.6, 0.57, 0.5), "puente": Color(0.66, 0.47, 0.28), "casa": Color(0.7, 0.5, 0.3), "mesa": Color(0.7, 0.5, 0.3), "puerta": Color(0.62, 0.43, 0.25), "cofre": Color(0.9, 0.4, 0.62), "semilla": Color(0.78, 0.5, 0.2), "manzana": Color(0.85, 0.15, 0.15), "bambu": Color(0.5, 0.76, 0.3), "brote_bambu": Color(0.62, 0.84, 0.4),
+	"flor_azul": Color(0.35, 0.55, 1.0), "flor_roja": Color(0.92, 0.18, 0.18), "camino": Color(0.6, 0.57, 0.5), "puente": Color(0.66, 0.47, 0.28), "casa": Color(0.7, 0.5, 0.3), "mesa": Color(0.7, 0.5, 0.3), "coral": Color(1.0, 0.5, 0.55), "cama": Color(0.85, 0.3, 0.35), "cofre_doble": Color(0.9, 0.4, 0.62), "barril": Color(0.6, 0.42, 0.25), "caja": Color(0.72, 0.52, 0.3), "silla": Color(0.7, 0.5, 0.3), "estante": Color(0.55, 0.38, 0.2), "puerta": Color(0.62, 0.43, 0.25), "cofre": Color(0.9, 0.4, 0.62), "semilla": Color(0.78, 0.5, 0.2), "manzana": Color(0.85, 0.15, 0.15), "bambu": Color(0.5, 0.76, 0.3), "brote_bambu": Color(0.62, 0.84, 0.4),
 	"fibra": Color(0.62, 0.78, 0.35), "musgo": Color(0.3, 0.55, 0.22), "hongo": Color(0.85, 0.25, 0.22), "cactus": Color(0.25, 0.55, 0.28),
 	"bayas": Color(0.8, 0.1, 0.25), "flor_magica": Color(0.6, 0.5, 1.0), "planta_luminosa": Color(0.3, 0.95, 0.85),
 	"hierro": Color(0.78, 0.58, 0.46), "oro": Color(0.98, 0.8, 0.18), "cuarzo": Color(0.94, 0.9, 0.96), "esmeralda": Color(0.15, 0.78, 0.38),
@@ -110,6 +116,8 @@ var story: Node
 var story_btn: Button
 var story_reset_btn: Button
 var map_btn: Button
+var furn: Node
+var carried_boxes: Array = []     # contenido de las cajas que llevas contigo (una entrada por caja)
 var creative: Node
 var creative_btn: Button
 var blocks_btn: Button
@@ -202,7 +210,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, furn.stand_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -860,7 +868,7 @@ func _do_hit() -> void:
 func _hit_cell(c: Vector3i) -> void:
 	var id: int = blocks.get_id(c)
 	var cat: String = blocks.cat_of(id)
-	if (id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER) and not chests.get(c, {}).is_empty():
+	if (id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER or id == BW.SHELF or id == BW.DCHEST or id == BW.BARREL) and not chests.get(c, {}).is_empty():
 		_toast("Vacíalo antes de romperlo")
 		return
 	var lparam: int = blocks.get_param(c)
@@ -872,7 +880,7 @@ func _hit_cell(c: Vector3i) -> void:
 	var ctr := Vector3(c) + Vector3(0.5, 0.5, 0.5)
 	var bc := Color(0.35, 0.65, 0.3)
 	match id:
-		BW.LOG, BW.PLANK, BW.RAMP, BW.ROOF, BW.TABLE, BW.DOOR:
+		BW.LOG, BW.PLANK, BW.RAMP, BW.ROOF, BW.TABLE, BW.DOOR, BW.BED, BW.CHAIR, BW.SHELF, BW.DCHEST, BW.BARREL, BW.BOX:
 			bc = Color(0.55, 0.38, 0.2)
 		BW.STONE:
 			bc = Color(0.55, 0.56, 0.62)
@@ -917,7 +925,10 @@ func _hit_cell(c: Vector3i) -> void:
 			kind = blocks.plant_drop(lparam)
 		if id == BW.LEAVES and lparam >= 4 and lparam < 8 and randf() < 0.45:
 			kind = "pigmento"
-		if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER:
+		if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER or id == BW.SHELF or id == BW.DCHEST or id == BW.BARREL:
+			chests.erase(c)
+		if id == BW.BOX:
+			carried_boxes.append(chests.get(c, {}))
 			chests.erase(c)
 		if id == BW.FLOWER:
 			kind = FLOWER_ITEMS[lparam & 3]
@@ -1065,7 +1076,7 @@ func _place_with(tgt: Dictionary) -> bool:
 	var param := 0
 	if id == BW.FLOWER:
 		param = FLOWER_ITEMS.find(sel)
-	if id == BW.FRIDGE or id == BW.FREEZER or id == BW.OVEN or id == BW.STOVE or id == BW.PREP or id == BW.FURNACE or id == BW.ANVIL:
+	if id == BW.FRIDGE or id == BW.FREEZER or id == BW.OVEN or id == BW.STOVE or id == BW.PREP or id == BW.FURNACE or id == BW.ANVIL or id == BW.BED or id == BW.CHAIR or id == BW.SHELF or id == BW.DCHEST:
 		var f3 := _facing()
 		if absf(f3.x) > absf(f3.z):
 			param = 2 if f3.x < 0.0 else 3
@@ -1085,6 +1096,19 @@ func _place_with(tgt: Dictionary) -> bool:
 		_toast("Puesto · tócalo para cocinar")
 	elif id == BW.FURNACE or id == BW.ANVIL:
 		_toast("Puesto · tócalo para ver sus recetas")
+	elif id == BW.DCHEST or id == BW.BARREL:
+		chests[cell] = {}
+		_toast("Puesto · tócalo para guardar cosas (%d espacios)" % cap_of(id))
+	elif id == BW.BOX:
+		chests[cell] = carried_boxes.pop_back() if not carried_boxes.is_empty() else {}
+		_toast("Caja puesta · rómpela para llevártela con su contenido")
+	elif id == BW.SHELF:
+		chests[cell] = {}
+		_toast("Estante puesto · tócalo para guardar cosas")
+	elif id == BW.BED:
+		_toast("Cama puesta · tócala de noche para dormir")
+	elif id == BW.CHAIR:
+		_toast("Silla puesta · tócala para sentarte")
 	inv[sel] -= 1
 	_after_place()
 	return true
@@ -1371,6 +1395,17 @@ func _burst(pos: Vector3, color: Color) -> void:
 const STACK := 64
 const CAP_INV := 36
 const CAP_CHEST := 27
+
+
+func cap_of(id: int) -> int:
+	match id:
+		BW.DCHEST:
+			return 54
+		BW.BARREL:
+			return 18
+		BW.BOX:
+			return 9
+	return CAP_CHEST
 var _full_toast_t := 0.0
 
 
@@ -1794,6 +1829,14 @@ func _open_chest(c: Vector3i) -> void:
 		chest_title.text = "Refrigerador · la comida dura 4 veces más"
 	elif cid == BW.FREEZER:
 		chest_title.text = "Congelador · la comida dura 20 veces más"
+	elif cid == BW.DCHEST:
+		chest_title.text = "Cofre doble"
+	elif cid == BW.BARREL:
+		chest_title.text = "Barril"
+	elif cid == BW.BOX:
+		chest_title.text = "Caja"
+	elif cid == BW.SHELF:
+		chest_title.text = "Estante"
 	else:
 		chest_title.text = "Cofre rosa"
 	panel_open = true
@@ -1805,8 +1848,10 @@ func _open_chest(c: Vector3i) -> void:
 
 ## Toque sobre un bloque con función (cofre, electrodomésticos, mesa de trabajo...). true si lo usó.
 func _use_block(cell: Vector3i, id: int) -> bool:
-	if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER:
+	if id == BW.CHEST or id == BW.FRIDGE or id == BW.FREEZER or id == BW.DCHEST or id == BW.BARREL or id == BW.BOX:
 		_open_chest(cell)
+		return true
+	if furn != null and furn.use(cell, id):
 		return true
 	if id == BW.OVEN:
 		_open_station("horno")
@@ -1957,7 +2002,7 @@ func _move_item(k: String, amount: int, to_chest: bool) -> void:
 	var n: int = mini(amount, int(from.get(k, 0)))
 	if n <= 0:
 		return
-	var fitted := fit_amount(dest, k, n, CAP_CHEST if to_chest else CAP_INV)
+	var fitted := fit_amount(dest, k, n, cap_of(blocks.get_id(chest_cell)) if to_chest else CAP_INV)
 	if fitted <= 0:
 		_toast("Sin espacio: no se mueve nada")
 		return
@@ -2014,7 +2059,7 @@ func _refresh_chest() -> void:
 		e1.text = "(vacía)"
 		chest_list.add_child(e1)
 	var h2 := Label.new()
-	h2.text = "— %s %d / %d (sacar) —" % [chest_title.text.get_slice(" ·", 0), slots_used(store), CAP_CHEST]
+	h2.text = "— %s %d / %d (sacar) —" % [chest_title.text.get_slice(" ·", 0), slots_used(store), cap_of(blocks.get_id(chest_cell))]
 	h2.add_theme_font_size_override("font_size", 20)
 	chest_list.add_child(h2)
 	any = false
@@ -2210,6 +2255,9 @@ func _build_hud() -> void:
 	story_reset_btn.add_theme_font_size_override("font_size", 18)
 	story_reset_btn.visible = false
 	hud.add_child(story_reset_btn)
+	furn = load("res://scripts/world3d/furniture_3d.gd").new()
+	add_child(furn)
+	furn.setup(self, hud)
 	map_btn = _top_button("Mapa", 0, 0, story.open_map)
 	map_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	map_btn.position = Vector2(14, 416)

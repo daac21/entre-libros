@@ -27,6 +27,9 @@ var _arms: Array[Node3D] = []
 var _phase := 0.0
 var _atk := 0.0
 var _t := 0.0
+var breaker: Node = null       # survival: permite destruir bloques que estorban en la escena
+var _stuck := 0.0
+var _jump_cd := 0.0
 
 
 func _ready() -> void:
@@ -142,12 +145,52 @@ func _physics_process(delta: float) -> void:
 				moving = true
 		velocity.x = hv.x
 		velocity.z = hv.z
+		_jump_cd = maxf(0.0, _jump_cd - delta)
 		move_and_slide()
+		if moving:
+			_obstacles(delta, hv)
+		else:
+			_stuck = 0.0
 		if not moving and has_face:
 			var f := face_at - global_position
 			if Vector2(f.x, f.z).length() > 0.1:
 				rotation.y = lerp_angle(rotation.y, atan2(-f.x, -f.z), 1.0 - exp(-8.0 * delta))
 	_animate(delta, moving)
+
+
+## Si algo le cierra el paso: salta; si sigue atorado, rompe el bloque; como último recurso sube de un empujón.
+func _obstacles(delta: float, hv: Vector3) -> void:
+	var blocked := false
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		if absf(n.y) < 0.4:
+			blocked = true
+	var slow := Vector2(velocity.x, velocity.z).length() < Vector2(hv.x, hv.z).length() * 0.4
+	if blocked and slow:
+		_stuck += delta
+		if is_on_floor() and _jump_cd <= 0.0:
+			velocity.y = 7.6
+			_jump_cd = 0.6
+	else:
+		_stuck = maxf(0.0, _stuck - delta * 2.0)
+	var d := Vector3(hv.x, 0, hv.z).normalized()
+	if _stuck > 1.3 and breaker != null:
+		_break_front(d)
+		_stuck = 0.8
+	if _stuck > 2.6:
+		global_position += Vector3(0, 1.3, 0) + d * 0.9
+		_stuck = 0.0
+
+
+func _break_front(d: Vector3) -> void:
+	for hgt in [0.4, 1.4, 2.2]:
+		var q := global_position + d * 0.75 + Vector3(0, hgt, 0)
+		var c := Vector3i(floori(q.x), floori(q.y), floori(q.z))
+		if breaker.blocks.has_block(c):
+			breaker._burst(Vector3(c) + Vector3(0.5, 0.5, 0.5), Color(0.6, 0.45, 0.3))
+			breaker.blocks.remove_block(c)
+			attack()
+			return
 
 
 func _animate(delta: float, moving: bool) -> void:

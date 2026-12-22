@@ -17,7 +17,7 @@ const MATERIALES := ["arena", "tablon", "vara", "pigmento", "hilo", "fertilizant
 const DISCOVER := {
 	"fundicion": "arcilla", "yunque": "lingote_hierro",
 	"lingote_hierro": "hierro", "lingote_cobre": "cobre", "lingote_oro": "oro", "vidrio_claro": "arena",
-	"cable_cobre": "lingote_cobre", "regadera": "lingote_hierro",
+	"cama": "hilo", "cable_cobre": "lingote_cobre", "regadera": "lingote_hierro",
 	"refrigerador": "cable_cobre", "congelador": "cable_cobre", "horno": "cable_cobre", "estufa": "cable_cobre", "mesa_prep": "lingote_hierro",
 }
 const DISCOVER_TIER := {"cobre": "lingote_cobre", "hierro": "lingote_hierro", "diamante": "diamante"}
