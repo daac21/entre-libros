@@ -27,6 +27,7 @@ var RECIPES := [
 	{"id": "cofre_doble", "gives": 1, "need": {"cofre": 2, "tablon": 4}},
 	{"id": "barril", "gives": 1, "need": {"tablon": 7, "vara": 2}},
 	{"id": "caja", "gives": 1, "need": {"tablon": 4, "vara": 2}},
+	{"id": "cubeta", "gives": 1, "need": {"lingote_hierro": 3}},
 	{"id": "estante", "gives": 1, "need": {"tablon": 6, "vara": 2}},
 	{"id": "casa", "gives": 1, "need": {"tablon": 24, "rampa": 4, "ventana": 2}},
 	{"id": "hacha", "tool": true, "need": {"vara": 2, "tablon": 3}},
@@ -53,13 +54,13 @@ const BookUI := preload("res://scripts/world3d/recipe_book_ui.gd")
 const NAMES := {"tronco": "Tronco", "tablon": "Tablón", "vara": "Vara", "semilla": "Semilla", "piedra": "Piedra",
 	"tierra": "Tierra", "carbon": "Carbón", "cobre": "Cobre", "diamante": "Diamante", "rampa": "Rampa de techo",
 	"ventana": "Ventana", "antorcha": "Antorcha", "pigmento": "Pigmento rosa", "cofre": "Cofre rosa", "flor_rosa": "Flor rosa", "flor_amarilla": "Flor amarilla",
-	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "cama": "Cama", "cofre_doble": "Cofre doble", "barril": "Barril", "caja": "Caja transportable", "silla": "Silla", "estante": "Estante", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
+	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "cama": "Cama", "cubeta": "Cubeta", "cubeta_agua": "Cubeta con agua", "cofre_doble": "Cofre doble", "barril": "Barril", "caja": "Caja transportable", "silla": "Silla", "estante": "Estante", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
 const PLACEABLE := ["tronco", "tablon", "piedra", "tierra", "rampa", "ventana", "antorcha", "semilla", "cofre",
-	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque", "cama", "silla", "estante", "cofre_doble", "barril", "caja"]
+	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque", "cama", "silla", "estante", "cofre_doble", "barril", "caja", "arena", "grava"]
 const FLOWER_ITEMS := ["flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
 const ITEM_BLOCK := {"tronco": BW.LOG, "tablon": BW.PLANK, "piedra": BW.STONE, "tierra": BW.DIRT,
 	"rampa": BW.RAMP, "ventana": BW.GLASS, "antorcha": BW.TORCH, "cofre": BW.CHEST, "camino": BW.PATH, "puente": BW.BRIDGE, "mesa": BW.TABLE,
-	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP, "fundicion": BW.FURNACE, "yunque": BW.ANVIL, "cama": BW.BED, "silla": BW.CHAIR, "estante": BW.SHELF, "cofre_doble": BW.DCHEST, "barril": BW.BARREL, "caja": BW.BOX}
+	"refrigerador": BW.FRIDGE, "congelador": BW.FREEZER, "horno": BW.OVEN, "estufa": BW.STOVE, "mesa_prep": BW.PREP, "fundicion": BW.FURNACE, "yunque": BW.ANVIL, "cama": BW.BED, "silla": BW.CHAIR, "estante": BW.SHELF, "cofre_doble": BW.DCHEST, "barril": BW.BARREL, "caja": BW.BOX, "arena": BW.SAND, "grava": BW.GRAVEL}
 const DROP_COLOR := {"tronco": Color(0.45, 0.3, 0.17), "tablon": Color(0.75, 0.55, 0.32), "piedra": Color(0.55, 0.56, 0.62),
 	"tierra": Color(0.5, 0.34, 0.21), "carbon": Color(0.15, 0.15, 0.17), "cobre": Color(0.8, 0.46, 0.25),
 	"diamante": Color(0.4, 0.92, 0.95), "rampa": Color(0.4, 0.36, 0.66), "ventana": Color(0.7, 0.88, 0.98),
@@ -116,7 +117,10 @@ var story: Node
 var story_btn: Button
 var story_reset_btn: Button
 var map_btn: Button
+var dist_btn: Button
+var render_pref := -1     # -1 auto · 0 cerca · 1 media · 2 lejos
 var furn: Node
+var physics: Node
 var carried_boxes: Array = []     # contenido de las cajas que llevas contigo (una entrada por caja)
 var creative: Node
 var creative_btn: Button
@@ -210,7 +214,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, furn.stand_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, dist_btn, furn.stand_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -473,6 +477,10 @@ func _on_tap(pos: Vector2) -> void:
 		_cancel_ghost()
 		return
 	var tgt := _aim_at(p)
+	if (sel == "cubeta" or sel == "cubeta_agua") and int(inv.get(sel, 0)) > 0 and physics != null:
+		_cancel_ghost()
+		physics.use_bucket(sel, tgt, p)
+		return
 	if not tgt.is_empty() and tgt["type"] == "block":
 		var cell: Vector3i = tgt["cell"]
 		var id: int = blocks.get_id(cell)
@@ -947,6 +955,8 @@ func _hit_cell(c: Vector3i) -> void:
 			if (lparam & 4) != 0:
 				kind = ""
 		blocks.remove_block(c)
+		if physics != null:
+			physics.on_removed(c)
 		if kind != "":
 			_spawn_drop(kind, ctr)
 	else:
@@ -972,6 +982,8 @@ func _hit_voxel(v: Vector3i) -> void:
 		add_xp(0.6)
 		terrain.dig(v)
 		_clear_above(v)
+		if physics != null:
+			physics.on_removed(Vector3i(v.x - 42, v.y, v.z - 42))
 		_spawn_drop(kind, c + Vector3(0, 0.3, 0))
 		if kind == "piedra" and randf() < 0.03:
 			_spawn_drop("hueso", c + Vector3(0, 0.4, 0.2))
@@ -1110,6 +1122,8 @@ func _place_with(tgt: Dictionary) -> bool:
 	elif id == BW.CHAIR:
 		_toast("Silla puesta · tócala para sentarte")
 	inv[sel] -= 1
+	if physics != null:
+		physics.on_placed(cell, id)
 	_after_place()
 	return true
 
@@ -1250,7 +1264,7 @@ func _ground_at(x: float, z: float, y: float) -> float:
 	return r["position"].y if r else y
 
 
-func _spawn_drop(kind: String, pos: Vector3) -> void:
+func _spawn_drop(kind: String, pos: Vector3, instant: bool = false) -> void:
 	var mi := MeshInstance3D.new()
 	match kind:
 		"vara":
@@ -1272,6 +1286,13 @@ func _spawn_drop(kind: String, pos: Vector3) -> void:
 	mi.material_override = mat
 	mi.position = pos
 	level.add_child(mi)
+	while drops.size() > 150:          # tope: se borran los más viejos
+		var old: Dictionary = drops.pop_front()
+		if is_instance_valid(old["node"]):
+			old["node"].queue_free()
+	if instant:
+		drops.append({"node": mi, "kind": kind, "t": 0.7})
+		return
 	var ang := randf() * TAU
 	var rr := randf_range(0.4, 1.2)
 	var lx := pos.x + cos(ang) * rr
@@ -2255,6 +2276,17 @@ func _build_hud() -> void:
 	story_reset_btn.add_theme_font_size_override("font_size", 18)
 	story_reset_btn.visible = false
 	hud.add_child(story_reset_btn)
+	physics = load("res://scripts/world3d/physics_3d.gd").new()
+	add_child(physics)
+	physics.setup(self)
+	_load_cfg()
+	dist_btn = _top_button("", 0, 0, _cycle_dist)
+	dist_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	dist_btn.position = Vector2(14, 272)
+	dist_btn.size = Vector2(190, 40)
+	dist_btn.add_theme_font_size_override("font_size", 18)
+	hud.add_child(dist_btn)
+	_apply_dist(false)
 	furn = load("res://scripts/world3d/furniture_3d.gd").new()
 	add_child(furn)
 	furn.setup(self, hud)
@@ -2447,6 +2479,45 @@ func _toast(text: String) -> void:
 	_toast_tween = create_tween()
 	_toast_tween.tween_interval(1.1)
 	_toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.6)
+
+
+const CFG := "user://entre_paginas_cfg.json"
+const DIST_NAMES := ["Auto", "Cerca", "Media", "Lejos"]
+
+
+func _load_cfg() -> void:
+	if not FileAccess.file_exists(CFG):
+		return
+	var f := FileAccess.open(CFG, FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(d) == TYPE_DICTIONARY:
+		render_pref = clampi(int(d.get("render", -1)), -1, 2)
+
+
+func _save_cfg() -> void:
+	var f := FileAccess.open(CFG, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"render": render_pref}))
+		f.close()
+
+
+func _cycle_dist() -> void:
+	render_pref += 1
+	if render_pref > 2:
+		render_pref = -1
+	_save_cfg()
+	_apply_dist(true)
+
+
+func _apply_dist(announce: bool) -> void:
+	dist_btn.text = "Distancia: " + DIST_NAMES[render_pref + 1]
+	if level != null and level.has_method("set_render_pref"):
+		level.set_render_pref(render_pref)
+	if announce:
+		_toast("Distancia de dibujado: " + DIST_NAMES[render_pref + 1])
 
 
 func _toggle_candy() -> void:

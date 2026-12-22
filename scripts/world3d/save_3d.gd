@@ -76,10 +76,15 @@ func save_game() -> void:
 	var ch := []
 	for k in survival.chests.keys():
 		ch.append({"p": [k.x, k.y, k.z], "items": survival.chests[k]})
+	var dl: Array = []
+	for dd in survival.drops:
+		if is_instance_valid(dd["node"]) and dl.size() < 150:
+			var dp: Vector3 = dd["node"].global_position
+			dl.append([str(dd["kind"]), dp.x, dp.y, dp.z])
 	var pp: Vector3 = level.player.global_position
 	var data := {
 		"version": VERSION,
-		"add": add, "rem": rem, "dug": dug, "chests": ch, "boxes": survival.carried_boxes,
+		"add": add, "rem": rem, "dug": dug, "chests": ch, "boxes": survival.carried_boxes, "water": survival.physics.export(), "drops": dl,
 		"inv": survival.inv, "tools": survival.tools, "sel": survival.sel,
 		"time": daynight.t if daynight else 0.12,
 		"hunger": survival.hunger.value if survival.hunger else 100.0,
@@ -137,6 +142,13 @@ func load_game() -> void:
 		for k in c["items"].keys():
 			items[k] = int(c["items"][k])
 		survival.chests[_v3(c["p"])] = items
+	survival.physics.import_data(data.get("water", []))
+	for dd in survival.drops:
+		if is_instance_valid(dd["node"]):
+			dd["node"].queue_free()
+	survival.drops.clear()
+	for dr in data.get("drops", []):
+		survival._spawn_drop(str(dr[0]), Vector3(float(dr[1]), float(dr[2]), float(dr[3])), true)
 	survival.carried_boxes.clear()
 	for bx in data.get("boxes", []):
 		var bi := {}

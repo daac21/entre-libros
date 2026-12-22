@@ -163,6 +163,13 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- calidad (Android)
 var _sun: DirectionalLight3D
 var _quality := 2   # 2 alta · 1 media · 0 baja
+var render_pref := -1   # -1 automático · 0/1/2 elegido por el jugador (desactiva el ajuste automático)
+
+
+func set_render_pref(p: int) -> void:
+	render_pref = p
+	if p >= 0:
+		_set_quality(p)
 
 
 func _apply_quality() -> void:
@@ -172,6 +179,8 @@ func _apply_quality() -> void:
 		vp.msaa_3d = Viewport.MSAA_2X
 		_quality = 1
 		_set_quality(1)
+	if survival != null and int(survival.get("render_pref")) >= 0:
+		set_render_pref(int(survival.get("render_pref")))
 	_auto_quality()
 
 
@@ -179,10 +188,12 @@ func _apply_quality() -> void:
 func _auto_quality() -> void:
 	await get_tree().create_timer(7.0).timeout
 	var fps := Engine.get_frames_per_second()
+	if render_pref >= 0:
+		return
 	if fps > 0 and fps < 38 and _quality > 0:
 		_set_quality(_quality - 1)
 		await get_tree().create_timer(5.0).timeout
-		if Engine.get_frames_per_second() < 38 and _quality > 0:
+		if render_pref < 0 and Engine.get_frames_per_second() < 38 and _quality > 0:
 			_set_quality(_quality - 1)
 
 

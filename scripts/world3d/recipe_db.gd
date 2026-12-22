@@ -10,14 +10,14 @@ const STATIONS := {
 	"yunque": {"title": "Yunque de herrero", "hint": "Metal, aparatos y equipo fuerte"},
 }
 const FUNDICION := ["lingote_hierro", "lingote_cobre", "lingote_oro", "vidrio_claro"]
-const YUNQUE := ["cable_cobre", "regadera", "refrigerador", "congelador", "horno", "estufa", "mesa_prep"]
+const YUNQUE := ["cubeta", "cable_cobre", "regadera", "refrigerador", "congelador", "horno", "estufa", "mesa_prep"]
 const APARATOS := ["refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque"]
 const MATERIALES := ["arena", "tablon", "vara", "pigmento", "hilo", "fertilizante", "abono", "lingote_hierro", "lingote_cobre", "lingote_oro", "vidrio_claro", "cable_cobre"]
 ## Receta -> objeto que, al tenerlo por primera vez, la descubre. Sin entrada = siempre visible.
 const DISCOVER := {
 	"fundicion": "arcilla", "yunque": "lingote_hierro",
 	"lingote_hierro": "hierro", "lingote_cobre": "cobre", "lingote_oro": "oro", "vidrio_claro": "arena",
-	"cama": "hilo", "cable_cobre": "lingote_cobre", "regadera": "lingote_hierro",
+	"cama": "hilo", "cubeta": "lingote_hierro", "cable_cobre": "lingote_cobre", "regadera": "lingote_hierro",
 	"refrigerador": "cable_cobre", "congelador": "cable_cobre", "horno": "cable_cobre", "estufa": "cable_cobre", "mesa_prep": "lingote_hierro",
 }
 const DISCOVER_TIER := {"cobre": "lingote_cobre", "hierro": "lingote_hierro", "diamante": "diamante"}

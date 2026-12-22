@@ -29,6 +29,8 @@ var _atk := 0.0
 var _t := 0.0
 var breaker: Node = null       # survival: permite destruir bloques que estorban en la escena
 var _stuck := 0.0
+var kin := false               # movimiento cinemático (sin física): nunca se atora
+var ground_src: Node = null    # terreno, para seguir el suelo en modo cinemático
 var _jump_cd := 0.0
 
 
@@ -155,6 +157,24 @@ func _physics_process(delta: float) -> void:
 			var f := face_at - global_position
 			if Vector2(f.x, f.z).length() > 0.1:
 				rotation.y = lerp_angle(rotation.y, atan2(-f.x, -f.z), 1.0 - exp(-8.0 * delta))
+	elif kin and has_goal and not arrived:
+		var to2 := goal - global_position
+		to2.y = 0.0
+		if to2.length() < 0.35:
+			arrived = true
+		else:
+			var d2 := to2.normalized()
+			var np := global_position + d2 * (5.2 if run else 2.6) * delta
+			if ground_src != null:
+				var gy := float(ground_src.column_top(floori(np.x), floori(np.z))) + 0.05
+				np.y = lerpf(global_position.y, gy, 1.0 - exp(-14.0 * delta))
+			global_position = np
+			rotation.y = lerp_angle(rotation.y, atan2(-d2.x, -d2.z), 1.0 - exp(-12.0 * delta))
+			moving = true
+	elif kin and has_face:
+		var f2 := face_at - global_position
+		if Vector2(f2.x, f2.z).length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(-f2.x, -f2.z), 1.0 - exp(-8.0 * delta))
 	_animate(delta, moving)
 
 

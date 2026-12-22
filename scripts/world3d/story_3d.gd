@@ -42,6 +42,7 @@ var carrying := false
 var _scared := false
 var _kid_applied := false
 var _t := 0.0
+var _lift := 0.0
 var chest_cell := Vector3i.ZERO
 var chest_set := false
 var map_ui: Node
@@ -152,7 +153,16 @@ func _process(delta: float) -> void:
 	elif _scared and s.level.get("candy") != null:
 		s.level.candy.rotation.z = sin(_t * 26.0) * 0.12
 	if cam_on and cam != null:
-		cam.global_position = cam_pos + Vector3(sin(_t * 0.7) * 0.05, cos(_t * 0.9) * 0.04, 0)
+		# si árboles u otras cosas tapan la toma, la cámara sube hasta ver el objetivo
+		var want := 0.0
+		var space := cam.get_world_3d().direct_space_state
+		for lift in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0]:
+			var q := PhysicsRayQueryParameters3D.create(cam_target, cam_pos + Vector3(0, lift, 0), 1 | 8)
+			want = lift
+			if space.intersect_ray(q).is_empty():
+				break
+		_lift = lerpf(_lift, want, 0.06)
+		cam.global_position = cam_pos + Vector3(sin(_t * 0.7) * 0.05, _lift + cos(_t * 0.9) * 0.04, 0)
 		cam.look_at(cam_target, Vector3.UP)
 	for l in lights_blink:
 		if is_instance_valid(l["node"]):
@@ -193,6 +203,7 @@ func _arrival() -> void:
 	cam.global_position = cam_pos
 	cam.make_current()
 	cam_on = true
+	_lift = 0.0
 	var hover := home_pos + Vector3(0, 21, 0)
 	_build_ship(hover + Vector3(-170, 60, -150))
 	var w = s.weather
@@ -283,12 +294,14 @@ func _arrival() -> void:
 	while guard < 8.0 and not _all_arrived():
 		await get_tree().create_timer(0.2).timeout
 		guard += 0.2
-	await tw_s.finished
+	if tw_s.is_running():
+		await tw_s.finished
 	# 10) el haz de luz los sube a la nave con Candy
 	var gate := ship.global_position + Vector3(0, -2.6, 0)
 	var tw_b := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	for e6 in enemies:
 		e6.controlled = true
+		e6.kin = false
 		e6.go_to(e6.global_position, false)
 		tw_b.tween_property(e6, "global_position", gate, 3.2)
 	tw_b.tween_property(self, "cam_pos", spot + Vector3(6, 1.2, 9), 3.2)
@@ -361,7 +374,9 @@ func _descend(list: Array) -> void:
 	if last != null:
 		await last.finished
 	for e2 in list:
-		e2.controlled = false
+		e2.controlled = true
+		e2.kin = true
+		e2.ground_src = s.terrain
 	await get_tree().create_timer(0.3).timeout
 
 

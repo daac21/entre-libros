@@ -44,10 +44,12 @@ const SHELF := 29
 const DCHEST := 30
 const BARREL := 31
 const BOX := 32
+const SAND := 33
+const GRAVEL := 34
 const FARM_H := 0.9
 
 # ¿tapa las caras vecinas?
-const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+const OCC := [false, true, true, true, true, false, true, false, false, true, true, false, true, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, true]
 const CS := 16
 const AO_LV := [0.5, 0.7, 0.86, 1.0]
 const FN := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
@@ -74,6 +76,7 @@ const LOG_TINTS := [
 	Color(1.0, 0.92, 0.75), Color(0.72, 0.64, 0.52), Color(0.82, 0.70, 1.0), Color(0.78, 0.74, 0.68),
 ]
 var bamboo_roots := {}
+var springs: Array = []     # manantiales naturales pendientes (los recoge physics_3d)
 var _bam_t := 8.0
 
 var terrain: Node3D
@@ -238,7 +241,7 @@ func cat_of(id: int) -> String:
 			return "tierra"
 		STONE, PATH:
 			return "piedra"
-		DIRT:
+		DIRT, SAND, GRAVEL:
 			return "tierra"
 	return "madera"
 
@@ -301,6 +304,10 @@ func drop_of(id: int) -> String:
 			return "barril"
 		BOX:
 			return "caja"
+		SAND:
+			return "arena"
+		GRAVEL:
+			return "grava"
 		LEAVES:
 			var r := _rng.randf()
 			if r < 0.4:
@@ -813,6 +820,10 @@ func _tile_for(id: int, f: int, param: int = 0) -> int:
 			return Atlas.GLASS
 		DIRT:
 			return Atlas.DIRT
+		SAND:
+			return Atlas.SAND
+		GRAVEL:
+			return Atlas.GRAVEL
 		CHEST:
 			return Atlas.CHEST_TOP if f >= 4 else Atlas.CHEST_SIDE
 		PATH:
@@ -1253,6 +1264,7 @@ func _gen_plants(key: Vector2i) -> void:
 			continue
 		set_block(cell, PLANT, sp, false)
 	_gen_cave_life(key, rng)
+	_gen_springs(key, rng)
 	generating = false
 	flush()
 
@@ -1284,6 +1296,34 @@ func _gen_cave_life(key: Vector2i, rng: RandomNumberGenerator) -> void:
 			continue
 		set_block(cell, PLANT, sp, false)
 		placed += 1
+	# cueva inundada: un charco en el punto más bajo
+	if rng.randf() < 0.3:
+		var best := Vector3i(0, 9999, 0)
+		for v in cc.keys():
+			var bl := Vector3i(v.x, v.y - 1, v.z)
+			if terrain.carved.has(bl) or terrain.dug.has(bl) or terrain.dug.has(v):
+				continue
+			if v.y < best.y:
+				best = v
+		if best.y < 9999 and not blocks.has(Vector3i(best.x - 42, best.y, best.z - 42)):
+			var wc := Vector3i(best.x - 42, best.y, best.z - 42)
+			springs.append(wc)
+			springs.append(wc + Vector3i(0, 1, 0))
+
+
+## Manantiales en las montañas: el agua baja por la ladera formando cascadas.
+func _gen_springs(key: Vector2i, rng: RandomNumberGenerator) -> void:
+	var CHs: int = terrain.CH
+	var wx := key.x * CHs + rng.randi_range(2, CHs - 3) - 42
+	var wz := key.y * CHs + rng.randi_range(2, CHs - 3) - 42
+	var roll := rng.randf()
+	if maxi(absi(wx), absi(wz)) < 60 or roll > 0.06:
+		return
+	if WorldGen.biome(float(wx) + 0.5, float(wz) + 0.5) != WorldGen.MONTANA:
+		return
+	var top: int = terrain.column_top(wx, wz)
+	if top >= 10 and top < 30:
+		springs.append(Vector3i(wx, top, wz))
 
 
 ## Bambú silvestre: grupos en bosques húmedos y orillas de río. Crece solo con el tiempo.

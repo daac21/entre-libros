@@ -20,7 +20,7 @@ const CUBES := {
 	"tronco": [Atlas.LOG_SIDE, Atlas.LOG_TOP], "tablon": [Atlas.PLANK, Atlas.PLANK], "rampa": [Atlas.PLANK, Atlas.PLANK],
 	"piedra": [Atlas.STONE, Atlas.STONE], "tierra": [Atlas.DIRT, Atlas.DIRT], "camino": [Atlas.COBBLE, Atlas.COBBLE],
 	"ventana": [Atlas.GLASS, Atlas.GLASS], "cofre": [Atlas.CHEST_SIDE, Atlas.CHEST_TOP], "casa": [Atlas.ROOF, Atlas.ROOF],
-	"puente": [Atlas.PLANK, Atlas.BRIDGE_TOP], "cofre_doble": [Atlas.CHEST_SIDE, Atlas.CHEST_TOP], "barril": [Atlas.PLANK, Atlas.LOG_TOP], "caja": [Atlas.CRATE, Atlas.CRATE], "cama": [Atlas.BLANKET, Atlas.BLANKET], "silla": [Atlas.PLANK, Atlas.PLANK], "estante": [Atlas.SHELF_FRONT, Atlas.PLANK], "carbon": [Atlas.COAL, Atlas.COAL], "cobre": [Atlas.COPPER, Atlas.COPPER],
+	"puente": [Atlas.PLANK, Atlas.BRIDGE_TOP], "cofre_doble": [Atlas.CHEST_SIDE, Atlas.CHEST_TOP], "barril": [Atlas.PLANK, Atlas.LOG_TOP], "caja": [Atlas.CRATE, Atlas.CRATE], "arena": [Atlas.SAND, Atlas.SAND], "grava": [Atlas.GRAVEL, Atlas.GRAVEL], "cama": [Atlas.BLANKET, Atlas.BLANKET], "silla": [Atlas.PLANK, Atlas.PLANK], "estante": [Atlas.SHELF_FRONT, Atlas.PLANK], "carbon": [Atlas.COAL, Atlas.COAL], "cobre": [Atlas.COPPER, Atlas.COPPER],
 	"diamante": [Atlas.DIAMOND, Atlas.DIAMOND],
 }
 
