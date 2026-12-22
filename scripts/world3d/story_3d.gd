@@ -43,6 +43,11 @@ var _scared := false
 var _kid_applied := false
 var _t := 0.0
 var _lift := 0.0
+var cam_follow: Node3D = null      # si existe, la cámara apunta a este nodo
+var _shake := 0.0
+var _mark_t := 0.0
+var _rescuing := false
+var bars: CanvasLayer
 var chest_cell := Vector3i.ZERO
 var chest_set := false
 var map_ui: Node
@@ -152,6 +157,11 @@ func _process(delta: float) -> void:
 		c.rotation.z = sin(_t * 20.0) * 0.3
 	elif _scared and s.level.get("candy") != null:
 		s.level.candy.rotation.z = sin(_t * 26.0) * 0.12
+	if running and not _rescuing and _t - _mark_t > 22.0:
+		_rescue()
+	if cam_follow != null and is_instance_valid(cam_follow):
+		cam_target = cam_follow.global_position + Vector3(0, 1.1, 0)
+	_shake = maxf(0.0, _shake - delta * 0.9)
 	if cam_on and cam != null:
 		# si árboles u otras cosas tapan la toma, la cámara sube hasta ver el objetivo
 		var want := 0.0
@@ -162,7 +172,7 @@ func _process(delta: float) -> void:
 			if space.intersect_ray(q).is_empty():
 				break
 		_lift = lerpf(_lift, want, 0.06)
-		cam.global_position = cam_pos + Vector3(sin(_t * 0.7) * 0.05, _lift + cos(_t * 0.9) * 0.04, 0)
+		cam.global_position = cam_pos + Vector3(sin(_t * 0.7) * 0.05 + randf_range(-_shake, _shake) * 0.4, _lift + cos(_t * 0.9) * 0.04 + randf_range(-_shake, _shake) * 0.4, randf_range(-_shake, _shake) * 0.4)
 		cam.look_at(cam_target, Vector3.UP)
 	for l in lights_blink:
 		if is_instance_valid(l["node"]):
@@ -206,36 +216,47 @@ func _arrival() -> void:
 	_lift = 0.0
 	var hover := home_pos + Vector3(0, 21, 0)
 	_build_ship(hover + Vector3(-170, 60, -150))
+	var rl := OmniLight3D.new()
+	rl.light_color = Color(1.0, 0.2, 0.3)
+	rl.light_energy = 4.0
+	rl.omni_range = 28.0
+	rl.position = Vector3(0, -3.0, 0)
+	ship.add_child(rl)
+	_make_bars()
+	_mark_t = _t
+	_rescuing = false
 	var w = s.weather
 	# 1) el cielo se oscurece
 	var tw0 := create_tween()
 	tw0.tween_property(w, "cinematic", 0.9, 3.0)
 	await get_tree().create_timer(2.0).timeout
+	_mark_t = _t
 	# 2) la nave aparece a lo lejos y se acerca
 	var tw1 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw1.tween_property(ship, "global_position", hover + Vector3(0, 4, 0), 9.0)
 	tw1.tween_property(self, "cam_target", hover, 9.0)
 	await tw1.finished
+	_mark_t = _t
 	# 3) cámara en órbita mientras desciende y se posiciona sobre la casa
 	var tw2 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw2.tween_property(ship, "global_position", hover, 3.5)
 	tw2.tween_property(self, "cam_pos", home_pos + Vector3(-16, 9, 16), 3.5)
 	tw2.tween_property(self, "cam_target", hover + Vector3(0, -3, 0), 3.5)
 	await tw2.finished
+	_mark_t = _t
 	# 4) se abre la compuerta y la luz baja hacia la casa
 	var tw3 := create_tween().set_parallel(true)
 	tw3.tween_property(ramp, "rotation_degrees:x", -62.0, 1.6)
 	tw3.tween_property(self, "cam_pos", home_pos + Vector3(8, 2.0, 12), 3.0)
 	tw3.tween_property(self, "cam_target", hover + Vector3(0, -6, 0), 3.0)
 	await tw3.finished
+	_mark_t = _t
 	# 5) los enemigos descienden por la compuerta
 	var candy = s.level.candy
 	s.level.candy.set_stay(true)
 	enemies = _spawn_enemies()
-	var tw_c := create_tween().set_parallel(true)
-	tw_c.tween_property(self, "cam_pos", home_pos + Vector3(2, 2.5, 18), 2.5)
-	tw_c.tween_property(self, "cam_target", home_pos + Vector3(0, 9, 8), 2.5)
 	await _descend(enemies)
+	_mark_t = _t
 	# 6) corren hacia Candy y la rodean con las armas en alto
 	var cp: Vector3 = candy.global_position
 	for i in enemies.size():
@@ -253,9 +274,11 @@ func _arrival() -> void:
 	for e2 in enemies:
 		e2.aiming = true
 		e2.face(cp)
+	_mark_t = _t
 	# 7) Candy reacciona con miedo: tiembla, retrocede de un salto y gimotea
 	var tw_f := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw_f.tween_property(self, "cam_pos", cp + Vector3(2.4, 1.3, 3.2), 1.6)
+	tw_f.tween_property(self, "cam_pos", cp + Vector3(1.6, 0.7, 2.2), 1.6)
+	tw_f.tween_property(cam, "fov", 42.0, 1.6)
 	tw_f.tween_property(self, "cam_target", cp + Vector3(0, 0.6, 0), 1.6)
 	_whimper(candy)
 	candy.velocity.y = 4.5
@@ -265,6 +288,7 @@ func _arrival() -> void:
 	for e3 in enemies:
 		e3.attack()
 	await get_tree().create_timer(1.3).timeout
+	_mark_t = _t
 	# 8) los enemigos cierran el círculo y el capitán la atrapa
 	for i in enemies.size():
 		var e4: Node3D = enemies[i]
@@ -274,11 +298,14 @@ func _arrival() -> void:
 	tw_g.tween_property(self, "cam_pos", cp + Vector3(4.5, 2.2, 5.5), 2.0)
 	await get_tree().create_timer(1.6).timeout
 	carrier = enemies[3]
+	_shake = 0.5
 	candy.set_physics_process(false)
 	carrying = true
 	_whimper(candy)
 	await get_tree().create_timer(0.8).timeout
+	_mark_t = _t
 	# 9) se la llevan corriendo hacia la nave, que se coloca sobre ellos
+	cam.fov = 62.0
 	var spot := cp + Vector3(0, 0, -9)
 	var tgt_ship := Vector3(spot.x, hover.y, spot.z - 2.0)
 	var tw_s := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -296,6 +323,7 @@ func _arrival() -> void:
 		guard += 0.2
 	if tw_s.is_running():
 		await tw_s.finished
+	_mark_t = _t
 	# 10) el haz de luz los sube a la nave con Candy
 	var gate := ship.global_position + Vector3(0, -2.6, 0)
 	var tw_b := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -304,9 +332,11 @@ func _arrival() -> void:
 		e6.kin = false
 		e6.go_to(e6.global_position, false)
 		tw_b.tween_property(e6, "global_position", gate, 3.2)
-	tw_b.tween_property(self, "cam_pos", spot + Vector3(6, 1.2, 9), 3.2)
-	tw_b.tween_property(self, "cam_target", gate, 3.2)
+	tw_b.tween_property(self, "cam_pos", spot + Vector3(5, 0.8, 7), 3.2)
+	cam_follow = enemies[3]
 	await tw_b.finished
+	cam_follow = null
+	cam_target = gate
 	for e7 in enemies:
 		_poof(e7.global_position)
 		e7.queue_free()
@@ -316,6 +346,7 @@ func _arrival() -> void:
 	_scared = false
 	candy.visible = false
 	_poof(gate)
+	_mark_t = _t
 	# 11) se cierra la compuerta y la nave despega hasta perderse en el cielo
 	var tw4 := create_tween()
 	tw4.tween_property(ramp, "rotation_degrees:x", 0.0, 1.0)
@@ -330,6 +361,50 @@ func _arrival() -> void:
 		ship = null
 	await _chest_scene()
 	_end()
+
+
+## Si la escena se traba (error o espera que nunca llega), se completa sola: se va la nave y aparece el cofre.
+func _rescue() -> void:
+	_rescuing = true
+	cam_follow = null
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	enemies.clear()
+	carrying = false
+	carrier = null
+	_scared = false
+	var c = s.level.get("candy")
+	if c != null:
+		c.visible = false
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	chest_set = false
+	_spawn_chest(true)
+	_mark_t = _t
+	_end()
+
+
+func _make_bars() -> void:
+	bars = CanvasLayer.new()
+	bars.layer = 20
+	add_child(bars)
+	var top := ColorRect.new()
+	top.color = Color(0, 0, 0, 1)
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_bottom = 0
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.add_child(top)
+	var bot := ColorRect.new()
+	bot.color = Color(0, 0, 0, 1)
+	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot.offset_top = 0
+	bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.add_child(bot)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(top, "offset_bottom", 110.0, 1.2)
+	tw.tween_property(bot, "offset_top", -110.0, 1.2)
 
 
 func _all_arrived() -> bool:
@@ -352,6 +427,7 @@ func _spawn_enemies() -> Array:
 		e.kind = kinds[i]
 		e.breaker = s
 		e.controlled = true
+		e.visible = false
 		s.level.add_child(e)
 		e.global_position = ship.global_position + Vector3(0, -2.6, 0)
 		out.append(e)
@@ -360,24 +436,36 @@ func _spawn_enemies() -> Array:
 
 func _descend(list: Array) -> void:
 	var ends := [Vector3(-7, 0, 8.5), Vector3(-2.5, 0, 9.5), Vector3(2.5, 0, 9.5), Vector3(7, 0, 8.5)]
-	var last: Tween
 	for i in list.size():
 		var e: Node3D = list[i]
-		await get_tree().create_timer(0.6).timeout
+		_mark_t = _t
 		var ex: float = ends[i].x
 		var ez: float = ends[i].z
 		var gy := _ground(ex, ez) + 0.05
+		# toma en contrapicado: la cámara sigue al soldado que baja
+		cam_follow = e
+		var tw_cam := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw_cam.tween_property(self, "cam_pos", Vector3(ex + 3.2, gy + 0.6, ez + 5.5), 0.9)
+		await get_tree().create_timer(0.5).timeout
+		e.global_position = ship.global_position + Vector3(0, -2.6, 0)
+		e.visible = true
 		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(e, "global_position", Vector3(ex, ship.global_position.y - 4.0, ez), 0.7)
-		tw.tween_property(e, "global_position", Vector3(ex, gy, ez), 1.8)
-		last = tw
-	if last != null:
-		await last.finished
+		tw.tween_property(e, "global_position", Vector3(ex, ship.global_position.y - 4.0, ez), 0.5)
+		tw.tween_property(e, "global_position", Vector3(ex, gy, ez), 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await tw.finished
+		_shake = 0.45
+		_poof(Vector3(ex, gy + 0.2, ez))
+		await get_tree().create_timer(0.35).timeout
+	cam_follow = null
 	for e2 in list:
 		e2.controlled = true
 		e2.kin = true
 		e2.ground_src = s.terrain
-	await get_tree().create_timer(0.3).timeout
+	# plano general: los cuatro en línea frente a la casa
+	var wide := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	wide.tween_property(self, "cam_pos", Vector3(0, 1.4, 17.0), 1.2)
+	wide.tween_property(self, "cam_target", Vector3(0, 1.6, 9.0), 1.2)
+	await get_tree().create_timer(1.4).timeout
 
 
 func _poof(pos: Vector3) -> void:
@@ -401,6 +489,10 @@ func _poof(pos: Vector3) -> void:
 
 func _end() -> void:
 	cam_on = false
+	cam_follow = null
+	if bars != null:
+		bars.queue_free()
+		bars = null
 	if cam != null:
 		cam.queue_free()
 		cam = null
