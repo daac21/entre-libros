@@ -71,6 +71,8 @@ func setup(surv: Node) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var panel := PanelContainer.new()
+	if survival.get("invui") != null:
+		panel.theme = survival.invui.theme
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -330
 	panel.offset_right = 330

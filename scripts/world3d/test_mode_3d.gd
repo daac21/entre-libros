@@ -90,8 +90,8 @@ func _place_chests() -> void:
 			var lb := Label3D.new()
 			lb.text = "%s %d/%d" % [cname, p + 1, parts] if parts > 1 else str(cname)
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lb.pixel_size = 0.008
-			lb.font_size = 48
+			lb.pixel_size = 0.005
+			lb.font_size = 40
 			lb.outline_size = 12
 			lb.no_depth_test = true
 			lb.position = Vector3(float(c.x) + 0.5, float(c.y) + 1.6, float(c.z) + 0.5)

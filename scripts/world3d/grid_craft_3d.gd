@@ -35,6 +35,8 @@ func setup(surv: Node) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctl.add_child(dim)
 	panel = PanelContainer.new()
+	if s.get("invui") != null:
+		panel.theme = s.invui.theme
 	ctl.add_child(panel)
 	content = VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)

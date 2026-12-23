@@ -24,6 +24,8 @@ func setup(surv: Node, hud: CanvasLayer) -> void:
 	layer.layer = 8
 	add_child(layer)
 	panel = PanelContainer.new()
+	if s.invui != null:
+		panel.theme = s.invui.theme
 	panel.visible = false
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)

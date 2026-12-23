@@ -2399,6 +2399,8 @@ func _build_hud() -> void:
 	panel.add_child(box)
 	hud.add_child(panel)
 	chest_panel = PanelContainer.new()
+	chest_panel.theme = invui.theme
+	chest_panel.custom_minimum_size = Vector2(620, 0)
 	chest_panel.set_anchors_preset(Control.PRESET_CENTER)
 	chest_panel.offset_left = -330
 	chest_panel.offset_right = 330
@@ -2430,6 +2432,8 @@ func _build_hud() -> void:
 	hud.add_child(book)
 	book.setup(self)
 	station_panel = PanelContainer.new()
+	station_panel.theme = invui.theme
+	station_panel.custom_minimum_size = Vector2(620, 0)
 	station_panel.set_anchors_preset(Control.PRESET_CENTER)
 	station_panel.offset_left = -330
 	station_panel.offset_right = 330
