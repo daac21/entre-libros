@@ -33,6 +33,7 @@ var _last_t := -1.0
 var _timer := 60.0
 var _flash_t := 8.0
 var _fog_base := 0.0045
+var mist := 0.0            # niebla de montaña de la aventura (0..1), la pone adventure_fx_3d
 var _shelter_t := 0.0
 var _sheltered := false
 var rain: CPUParticles3D
@@ -188,7 +189,7 @@ func _process(delta: float) -> void:
 	tm.set_shader_parameter("snow", snow)
 	Atlas.mat_cut().albedo_color = leaf
 	# --- luz, cielo y niebla (encima del ciclo día/noche)
-	var oc := maxf(overcast, cinematic)
+	var oc := maxf(maxf(overcast, cinematic), mist * 0.85)
 	var day_f: float = 1.0 - float(dn.night_amount)
 	dn.sun.light_energy *= float(SUN_MULT[si]) * (1.0 - 0.55 * oc)
 	var grey: Color = Color(0.46, 0.49, 0.55) * (0.2 + 0.8 * day_f)
@@ -198,7 +199,8 @@ func _process(delta: float) -> void:
 	dn.sky.sky_horizon_color = dn.sky.sky_horizon_color.lerp(grey * 1.1, oc * 0.85)
 	dn.sky.ground_horizon_color = dn.sky.sky_horizon_color
 	dn.env.fog_light_color = dn.env.fog_light_color.lerp(grey, oc * 0.7)
-	dn.env.fog_density = _fog_base * (1.0 + 2.2 * oc + (0.6 if si == 3 else 0.0))
+	dn.env.fog_density = _fog_base * (1.0 + 2.2 * oc + (0.6 if si == 3 else 0.0) + 5.0 * mist)
+	dn.env.fog_light_color = dn.env.fog_light_color.lerp(Color(0.5, 0.48, 0.62), mist * 0.55)
 	dn.env.ambient_light_energy *= 1.0 - 0.25 * oc
 	# --- partículas: siguen a Juli y se apagan bajo techo / en cuevas
 	_shelter_t -= delta

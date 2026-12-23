@@ -28,6 +28,7 @@ var RECIPES := [
 	{"id": "barril", "gives": 1, "need": {"tablon": 7, "vara": 2}},
 	{"id": "caja", "gives": 1, "need": {"tablon": 4, "vara": 2}},
 	{"id": "cubeta", "gives": 1, "need": {"lingote_hierro": 3}},
+	{"id": "mochila", "gives": 1, "need": {"hilo": 10, "pigmento": 2}},
 	{"id": "estante", "gives": 1, "need": {"tablon": 6, "vara": 2}},
 	{"id": "casa", "gives": 1, "need": {"tablon": 24, "rampa": 4, "ventana": 2}},
 	{"id": "hacha", "tool": true, "need": {"vara": 2, "tablon": 3}},
@@ -54,7 +55,7 @@ const BookUI := preload("res://scripts/world3d/recipe_book_ui.gd")
 const NAMES := {"tronco": "Tronco", "tablon": "Tablón", "vara": "Vara", "semilla": "Semilla", "piedra": "Piedra",
 	"tierra": "Tierra", "carbon": "Carbón", "cobre": "Cobre", "diamante": "Diamante", "rampa": "Rampa de techo",
 	"ventana": "Ventana", "antorcha": "Antorcha", "pigmento": "Pigmento rosa", "cofre": "Cofre rosa", "flor_rosa": "Flor rosa", "flor_amarilla": "Flor amarilla",
-	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "cama": "Cama", "cubeta": "Cubeta", "cubeta_agua": "Cubeta con agua", "cofre_doble": "Cofre doble", "barril": "Barril", "caja": "Caja transportable", "silla": "Silla", "estante": "Estante", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
+	"flor_azul": "Flor azul", "flor_roja": "Flor roja", "camino": "Camino", "puente": "Puente", "casa": "Casa", "mesa": "Mesa de trabajo", "cama": "Cama", "mochila": "Mochila", "cubeta": "Cubeta", "cubeta_agua": "Cubeta con agua", "cofre_doble": "Cofre doble", "barril": "Barril", "caja": "Caja transportable", "silla": "Silla", "estante": "Estante", "puerta": "Puerta", "hacha": "Hacha", "pala": "Pala", "pico": "Pico", "mano": "Mano"}
 const PLACEABLE := ["tronco", "tablon", "piedra", "tierra", "rampa", "ventana", "antorcha", "semilla", "cofre",
 	"camino", "puente", "casa", "mesa", "puerta", "flor_rosa", "flor_amarilla", "flor_azul", "flor_roja", "brote_bambu", "refrigerador", "congelador", "horno", "estufa", "mesa_prep", "fundicion", "yunque", "cama", "silla", "estante", "cofre_doble", "barril", "caja", "arena", "grava"]
 const FLOWER_ITEMS := ["flor_rosa", "flor_amarilla", "flor_azul", "flor_roja"]
@@ -121,6 +122,9 @@ var dist_btn: Button
 var render_pref := -1     # -1 auto · 0 cerca · 1 media · 2 lejos
 var furn: Node
 var physics: Node
+var adv_fx: Node3D
+var extras: Node
+var extras_btn: Button
 var carried_boxes: Array = []     # contenido de las cajas que llevas contigo (una entrada por caja)
 var creative: Node
 var creative_btn: Button
@@ -214,7 +218,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, dist_btn, furn.stand_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, dist_btn, extras_btn, furn.stand_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -296,7 +300,7 @@ func _physics_process(delta: float) -> void:
 	var dn = level.get("daynight")
 	if dn != null:
 		night = dn.night_amount
-	torch.visible = under or (night > 0.5 and int(inv.get("antorcha", 0)) > 0)
+	torch.visible = under or (night > 0.5 and int(inv.get("antorcha", 0)) > 0) or (extras != null and extras.offhand == "antorcha")
 	exit_btn.visible = player.global_position.y < -1.6
 
 
@@ -1171,7 +1175,12 @@ func on_view_changed(v: bool) -> void:
 	if touch:
 		touch.hold_looks = v
 	if crosshair:
-		crosshair.visible = not v
+		crosshair.text = "x" if v else "+"
+		crosshair.add_theme_font_size_override("font_size", 24 if v else 30)
+		crosshair.offset_left = -7 if v else -10
+		crosshair.offset_top = -17 if v else -22
+		crosshair.modulate = Color(1, 1, 1, 0.9) if v else Color(1, 1, 1, 0.45)
+		crosshair.visible = true
 	view_btn.text = "Vista: 1ª" if v else "Vista: 3ª"
 	reach_btn.visible = v
 	if v:
@@ -1418,6 +1427,10 @@ const CAP_INV := 36
 const CAP_CHEST := 27
 
 
+func cap_inv() -> int:
+	return CAP_INV + (extras.cap_bonus() if extras != null else 0)
+
+
 func cap_of(id: int) -> int:
 	match id:
 		BW.DCHEST:
@@ -1448,7 +1461,7 @@ func fit_amount(d: Dictionary, k: String, want: int, cap: int) -> int:
 
 
 func has_room_for(id: String, n: int = 1) -> bool:
-	return fit_amount(inv, id, n, CAP_INV) >= n
+	return fit_amount(inv, id, n, cap_inv()) >= n
 
 
 ## ¿Cabe el resultado de la receta una vez gastados los materiales?
@@ -1460,11 +1473,11 @@ func recipe_fits(r: Dictionary) -> bool:
 		tmp[k] = int(tmp.get(k, 0)) - int(r["need"][k])
 		if int(tmp[k]) <= 0:
 			tmp.erase(k)
-	return fit_amount(tmp, str(r["id"]), int(r["gives"]), CAP_INV) >= int(r["gives"])
+	return fit_amount(tmp, str(r["id"]), int(r["gives"]), cap_inv()) >= int(r["gives"])
 
 
 func inv_slots_text() -> String:
-	return "%d / %d" % [slots_used(inv), CAP_INV]
+	return "%d / %d" % [slots_used(inv), cap_inv()]
 
 
 # ---------------------------------------------------------------- fabricar
@@ -2023,7 +2036,7 @@ func _move_item(k: String, amount: int, to_chest: bool) -> void:
 	var n: int = mini(amount, int(from.get(k, 0)))
 	if n <= 0:
 		return
-	var fitted := fit_amount(dest, k, n, cap_of(blocks.get_id(chest_cell)) if to_chest else CAP_INV)
+	var fitted := fit_amount(dest, k, n, cap_of(blocks.get_id(chest_cell)) if to_chest else cap_inv())
 	if fitted <= 0:
 		_toast("Sin espacio: no se mueve nada")
 		return
@@ -2262,6 +2275,9 @@ func _build_hud() -> void:
 	story = load("res://scripts/world3d/story_3d.gd").new()
 	add_child(story)
 	story.setup(self)
+	adv_fx = load("res://scripts/world3d/adventure_fx_3d.gd").new()
+	add_child(adv_fx)
+	adv_fx.setup(self, story)
 	story_btn = _top_button("Aventura Candy", 0, 0, story.start)
 	story_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	story_btn.position = Vector2(14, 316)
@@ -2276,6 +2292,15 @@ func _build_hud() -> void:
 	story_reset_btn.add_theme_font_size_override("font_size", 18)
 	story_reset_btn.visible = false
 	hud.add_child(story_reset_btn)
+	extras = load("res://scripts/world3d/grid_craft_3d.gd").new()
+	add_child(extras)
+	extras.setup(self)
+	extras_btn = _top_button("Crafteo", 0, 0, extras.open)
+	extras_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	extras_btn.position = Vector2(14, 470)
+	extras_btn.size = Vector2(190, 44)
+	extras_btn.add_theme_font_size_override("font_size", 18)
+	hud.add_child(extras_btn)
 	physics = load("res://scripts/world3d/physics_3d.gd").new()
 	add_child(physics)
 	physics.setup(self)

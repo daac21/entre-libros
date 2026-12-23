@@ -84,7 +84,7 @@ func save_game() -> void:
 	var pp: Vector3 = level.player.global_position
 	var data := {
 		"version": VERSION,
-		"add": add, "rem": rem, "dug": dug, "chests": ch, "boxes": survival.carried_boxes, "water": survival.physics.export(), "drops": dl,
+		"add": add, "rem": rem, "dug": dug, "chests": ch, "boxes": survival.carried_boxes, "water": survival.physics.export(), "drops": dl, "extras": survival.extras.export(),
 		"inv": survival.inv, "tools": survival.tools, "sel": survival.sel,
 		"time": daynight.t if daynight else 0.12,
 		"hunger": survival.hunger.value if survival.hunger else 100.0,
@@ -143,6 +143,7 @@ func load_game() -> void:
 			items[k] = int(c["items"][k])
 		survival.chests[_v3(c["p"])] = items
 	survival.physics.import_data(data.get("water", []))
+	survival.extras.import_data(data.get("extras", []))
 	for dd in survival.drops:
 		if is_instance_valid(dd["node"]):
 			dd["node"].queue_free()

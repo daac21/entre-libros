@@ -98,9 +98,6 @@ func buttons() -> Array:
 	]
 	if fly_buttons:
 		out.append({"action": "fly_down", "label": "BAJAR", "center": Vector2(s.x - 290, s.y - 270), "radius": 50.0, "fs": 18})
-	if hold_looks:
-		out.append({"action": "mine", "label": "PICAR", "center": Vector2(s.x - 280, s.y - 110), "radius": 62.0})
-		out.append({"action": "use", "label": "USAR", "center": Vector2(s.x - 120, s.y - 290), "radius": 56.0})
 	return out
 
 
@@ -152,14 +149,14 @@ func _process(delta: float) -> void:
 	_look_t += delta
 	if not _hold and not _look_moved and _look_t >= HOLD_TIME:
 		_hold = true
-		hold_begin.emit(_look_pos)
+		hold_begin.emit(get_size() * 0.5 if hold_looks else _look_pos)
 
 
 func _end_look() -> void:
 	if _hold:
 		hold_end.emit()
 	elif not _look_moved and _look_t < HOLD_TIME:
-		tap.emit(_look_pos)
+		tap.emit(get_size() * 0.5 if hold_looks else _look_pos)
 	_hold = false
 	_look_moved = false
 	_look_idx = -1
@@ -212,7 +209,7 @@ func _input(event: InputEvent) -> void:
 			var rel: Vector2 = event.relative.limit_length(90.0)   # descarta saltos bruscos
 			_look_pos = event.position
 			if _hold:
-				hold_update.emit(_look_pos)
+				hold_update.emit(get_size() * 0.5 if hold_looks else _look_pos)
 				if hold_looks:
 					look.emit(rel)
 			else:

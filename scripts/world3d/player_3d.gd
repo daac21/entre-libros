@@ -3,8 +3,8 @@ extends CharacterBody3D
 
 const Juli3D := preload("res://scripts/world3d/juli_3d.gd")
 
-@export var walk_speed := 3.2
-@export var run_speed := 5.8
+@export var walk_speed := 3.9
+@export var run_speed := 6.7
 @export var jump_velocity := 6.3
 @export var gravity := 17.0
 

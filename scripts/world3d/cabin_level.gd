@@ -10,6 +10,7 @@ const CameraRig := preload("res://scripts/world3d/camera_rig.gd")
 const TouchControls3D := preload("res://scripts/world3d/touch_controls_3d.gd")
 const Interactable3D := preload("res://scripts/world3d/interactable_3d.gd")
 const DigTerrain := preload("res://scripts/world3d/dig_terrain.gd")
+const Horizon := preload("res://scripts/world3d/horizon_3d.gd")
 const Liquids := preload("res://scripts/world3d/liquids_3d.gd")
 const Save3D := preload("res://scripts/world3d/save_3d.gd")
 const CabinBlocks := preload("res://scripts/world3d/cabin_blocks.gd")
@@ -62,6 +63,10 @@ func _ready() -> void:
 	_build_environment()
 	terrain = DigTerrain.new()
 	terrain.name = "Terrain"
+	var hz := Horizon.new()
+	hz.name = "Horizon"
+	add_child(hz)
+	hz.setup(terrain)
 	add_child(terrain)
 	terrain.setup(noise)
 	var cabin := CabinBuilder.build_cabin(self)

@@ -243,7 +243,7 @@ func kind_of(v: Vector3i) -> String:
 				return "arena"
 			if bio == WorldGen.NIEVE:
 				return "hielo"
-			if bio == WorldGen.MONTANA and v.y >= 16:
+			if bio == WorldGen.MONTANA and v.y >= 16 + int(32.0 * WorldGen.Route.massif(wx, wz)):
 				return "hielo"
 	return "piedra" if v.y <= maxi(STONE_K, kt(v.x, v.z) - 5) else "tierra"
 

@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(_arm)
 	_cam = Camera3D.new()
 	_cam.fov = 64.0
-	_cam.far = 260.0
+	_cam.far = 1100.0
 	_cam.near = 0.1
 	_arm.add_child(_cam)
 	_cam.make_current()

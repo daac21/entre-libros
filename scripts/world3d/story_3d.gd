@@ -19,6 +19,7 @@ const CANDY_TAKEN := 2    # Candy secuestrada
 const CHEST_READY := 3    # cofre disponible
 const MAP_GOT := 4        # mapa obtenido
 const RESCUE := 5         # aventura de rescate iniciada
+const RESCUED := 6        # Candy rescatada
 
 var s: Node
 var state := NONE
@@ -95,7 +96,7 @@ func _apply_kidnap() -> void:
 	var c = s.level.get("candy")
 	if c == null:
 		return
-	var gone := state >= CANDY_TAKEN
+	var gone := state >= CANDY_TAKEN and state != RESCUED
 	c.visible = not gone
 	c.set_physics_process(not gone)
 	c.process_mode = Node.PROCESS_MODE_DISABLED if gone else Node.PROCESS_MODE_INHERIT
@@ -743,6 +744,37 @@ func _story_tick() -> void:
 	elif state >= MAP_GOT and int(s.inv.get("mapa", 0)) <= 0 and not s.test_mode:
 		# el mapa nunca se pierde una vez obtenido
 		s.inv["mapa"] = 1
+
+
+## Candy espera en la ciudadela (visible y quieta) hasta que Juli llegue.
+func candy_wait_at(pos: Vector3) -> void:
+	var c = s.level.get("candy")
+	if c == null:
+		return
+	c.process_mode = Node.PROCESS_MODE_INHERIT
+	c.visible = true
+	c.set_physics_process(true)
+	c.global_position = pos
+	c.velocity = Vector3.ZERO
+	c.set_stay(true)
+
+
+## Final de la aventura: Candy vuelve con Juli.
+func complete_rescue() -> void:
+	if state == RESCUED:
+		return
+	_set_state(RESCUED)
+	var c = s.level.get("candy")
+	if c != null:
+		c.process_mode = Node.PROCESS_MODE_INHERIT
+		c.visible = true
+		c.set_physics_process(true)
+		c.set_stay(false)
+		c.rotation.z = 0.0
+		s._burst(c.global_position + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.4))
+	if s.health != null:
+		s.health.heal(20.0)
+	s._toast("¡Rescataste a Candy! Ya pueden volver a casa")
 
 
 func has_map() -> bool:

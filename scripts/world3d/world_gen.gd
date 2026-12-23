@@ -8,6 +8,7 @@ const ISLA := 0
 const PRADERA := 1
 const BOSQUE := 2
 const MONTANA := 3
+const Route := preload("res://scripts/world3d/adventure_route.gd")
 const ARENA := 4
 const NIEVE := 5      # tundra nevada
 const OCEANO := 6     # mar profundo con corales y algas
@@ -77,7 +78,7 @@ static func mainland(x: float, z: float) -> float:
 	hh = lerpf(hh, -4.6 + _nr.get_noise_2d(x, z) * 0.9, ocean(x, z))               # mar
 	hh = _crater(x, z, hh)
 	hh = _ravine(x, z, hh, m)
-	return hh
+	return Route.shape(x, z, hh)       # ruta de rescate: montañas gigantes, camino y meseta
 
 
 ## Cráteres: uno posible por celda de 150 m (borde elevado, fondo hundido).
@@ -146,7 +147,7 @@ static func moist(x: float, z: float) -> float:
 
 static func biome(x: float, z: float) -> int:
 	_ensure()
-	if mount(x, z) > 0.35:
+	if mount(x, z) > 0.35 or Route.massif(x, z) > 0.18:
 		return MONTANA
 	var t := _nt.get_noise_2d(x, z)
 	var w := _nm.get_noise_2d(x, z)
@@ -183,6 +184,10 @@ static func biome_color(col: Color, a: Vector3, b: Vector3, c: Vector3) -> Color
 		_:
 			var st := Color(0.52, 0.52, 0.58).lerp(Color(0.42, 0.42, 0.48), t)
 			target = Color(0.38, 0.58, 0.30).lerp(st, smoothstep(4.0, 9.0, m.y))
-			target = target.lerp(Color(0.95, 0.97, 1.0), smoothstep(15.0, 19.0, m.y))
+			var snow_lo := 15.0 + 32.0 * Route.massif(m.x, m.z)
+			target = target.lerp(Color(0.95, 0.97, 1.0), smoothstep(snow_lo, snow_lo + 4.0, m.y))
 	target = target.lerp(Color(0.80, 0.72, 0.48), smoothstep(0.7, -0.3, m.y))   # arena del cauce
+	var pi := Route.path_info(m.x, m.z)        # sendero de tierra clara
+	if pi.y < 2.8 and pi.x > 0.03:
+		target = target.lerp(Color(0.74, 0.62, 0.42), (1.0 - smoothstep(1.4, 2.8, pi.y)) * 0.9)
 	return col.lerp(target, bl)
