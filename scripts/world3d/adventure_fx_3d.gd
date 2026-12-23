@@ -269,12 +269,13 @@ func _make_stream(t: float, phase: float, sh: Shader, fsh: Shader) -> void:
 	ps.position = Vector3(0, 0.6, 0)
 	root.add_child(ps)
 	# cascadas de lava en las paredes a ambos lados
-	for sgn in [-1.0, 1.0]:
-		var wx := c + nrm * (HALF_LEN + 0.5) * sgn
+	for sgn_v in [-1.0, 1.0]:
+		var sgn: float = sgn_v
+		var wx: Vector2 = c + nrm * (HALF_LEN + 0.5) * sgn
 		var by := _gy(wx.x, wx.y) - cy
 		var fs := SurfaceTool.new()
 		fs.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var fx := (HALF_LEN + 0.5) * sgn
+		var fx: float = (HALF_LEN + 0.5) * sgn
 		var q := [Vector3(fx, by, -2.6), Vector3(fx, by, 2.6), Vector3(fx, by + 34.0, 2.6), Vector3(fx, by + 34.0, -2.6)]
 		var qu := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
 		for idx2 in [0, 1, 2, 0, 2, 3]:
