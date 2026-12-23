@@ -31,6 +31,8 @@ var _hold := false
 var move_vector := Vector2.ZERO
 var auto_jump := true
 var run_on := false
+var btn_scale := 1.0           # 0.8 pequeños · 1.0 medianos · 1.25 grandes
+var _last_up := -1000
 var fly_buttons := false:
 	set(v):
 		if fly_buttons != v:
@@ -81,23 +83,31 @@ func get_size() -> Vector2:
 
 
 func is_on(action: String) -> bool:
-	return (action == "auto" and auto_jump) or (action == "run" and run_on)
+	return (action == "auto" and auto_jump) or (action == "up" and run_on)
+
+
+func set_btn_scale(k: float) -> void:
+	btn_scale = k
+	if _overlay:
+		_overlay.queue_redraw()
 
 
 func buttons() -> Array:
 	var s := get_size()
-	var c := Vector2(190.0, s.y - 190.0)
+	var k := btn_scale
+	var c := Vector2(80.0 + 110.0 * k, s.y - 80.0 - 110.0 * k)
+	var o := 112.0 * k
+	var r := 54.0 * k
 	var out := [
-		{"action": "up", "label": "▲", "center": c + Vector2(0, -112), "radius": 54.0},
-		{"action": "down", "label": "▼", "center": c + Vector2(0, 112), "radius": 54.0},
-		{"action": "left", "label": "◀", "center": c + Vector2(-112, 0), "radius": 54.0},
-		{"action": "right", "label": "▶", "center": c + Vector2(112, 0), "radius": 54.0},
-		{"action": "run", "label": "CORRER", "center": c, "radius": 42.0, "fs": 13},
-		{"action": "auto", "label": "AUTO", "center": Vector2(s.x - 70.0, 150.0), "radius": 40.0, "fs": 15},
-		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 120, s.y - 130), "radius": 70.0},
+		{"action": "up", "label": "▲", "center": c + Vector2(0, -o), "radius": r},
+		{"action": "down", "label": "▼", "center": c + Vector2(0, o), "radius": r},
+		{"action": "left", "label": "◀", "center": c + Vector2(-o, 0), "radius": r},
+		{"action": "right", "label": "▶", "center": c + Vector2(o, 0), "radius": r},
+		{"action": "auto", "label": "AUTO", "center": Vector2(s.x - 30.0 - 40.0 * k, 110.0 + 40.0 * k), "radius": 40.0 * k, "fs": int(15.0 * k)},
+		{"action": "jump", "label": "SALTAR", "center": Vector2(s.x - 50.0 - 70.0 * k, s.y - 60.0 - 70.0 * k), "radius": 70.0 * k, "fs": int(22.0 * k)},
 	]
 	if fly_buttons:
-		out.append({"action": "fly_down", "label": "BAJAR", "center": Vector2(s.x - 290, s.y - 270), "radius": 50.0, "fs": 18})
+		out.append({"action": "fly_down", "label": "BAJAR", "center": Vector2(s.x - 190.0 - 100.0 * k, s.y - 170.0 - 100.0 * k), "radius": 50.0 * k, "fs": int(18.0 * k)})
 	return out
 
 
@@ -117,6 +127,8 @@ func _recalc_move() -> void:
 			"left": v.x -= 1.0
 			"right": v.x += 1.0
 	move_vector = v.limit_length(1.0)
+	if not ("up" in _btn_idx.values()):
+		run_on = false          # al soltar avanzar, vuelve a caminar
 
 
 func _press(a: String) -> void:
@@ -124,7 +136,11 @@ func _press(a: String) -> void:
 		"jump": Input.action_press("jump")
 		"fly_down": Input.action_press("fly_down")
 		"auto": auto_jump = not auto_jump
-		"run": run_on = not run_on
+		"up":
+			# doble toque rápido sobre avanzar = correr (mantén presionado); un toque = caminar
+			var now := Time.get_ticks_msec()
+			run_on = (now - _last_up) < 380
+			_last_up = now
 		"mine": hold_begin.emit(get_size() * 0.5)
 		"use": tap.emit(get_size() * 0.5)
 

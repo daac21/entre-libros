@@ -119,6 +119,17 @@ var story_btn: Button
 var story_reset_btn: Button
 var map_btn: Button
 var dist_btn: Button
+var opt_btn := 1.0         # tamaño de botones táctiles (0.7–1.5)
+var opt_walk := 1.0        # velocidad al caminar (×)
+var opt_run := 1.0         # velocidad al correr (×)
+var opt_jump := 1.0        # fuerza de salto (×)
+var opt_sens := 1.0        # sensibilidad de cámara (×)
+var opt_fov := 0.0         # campo de visión extra (grados)
+var settings_btn: Button
+var settings_panel: PanelContainer
+var menu_secs: Array = []
+var menu_tabs: Array = []
+var _settings_open := false
 var render_pref := -1     # -1 auto · 0 cerca · 1 media · 2 lejos
 var furn: Node
 var physics: Node
@@ -163,7 +174,7 @@ var fp: Node
 var touch: Node
 var holding := false
 var hold_pos := Vector2.ZERO
-var quick_place := false          # false = previsualización + confirmar · true = colocar al tocar
+var quick_place := true          # false = previsualización + confirmar · true = colocar al tocar
 var ghost: MeshInstance3D
 var ghost_mat: StandardMaterial3D
 var ghost_edge_mat: StandardMaterial3D
@@ -218,7 +229,7 @@ func setup(lvl: Node3D, ter: Node3D, bw: Node3D) -> void:
 	touch.hold_begin.connect(_on_hold_begin)
 	touch.hold_update.connect(_on_hold_update)
 	touch.hold_end.connect(_on_hold_end)
-	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, dist_btn, extras_btn, furn.stand_btn]
+	touch.ui_blockers = [hotbar, panel, chest_panel, station_panel, book, candy_btn, view_btn, reach_btn, exit_btn, quick_btn, settings_btn, settings_panel, cancel_btn, bag_btn, eat_btn, test_btn, home_btn, creative_btn, blocks_btn, story_btn, story_reset_btn, map_btn, dist_btn, extras_btn, furn.stand_btn]
 	torch = OmniLight3D.new()
 	torch.position = Vector3(0, 1.5, 0)
 	torch.omni_range = 8.0
@@ -348,27 +359,22 @@ func _resolve(r: Dictionary, chest: Vector3, reach: float) -> Dictionary:
 	var n: Vector3 = r["normal"]
 	var col: Object = r["collider"]
 	if col.has_meta("dig"):
-		var v = terrain.voxel_from_hit(p, n)
+		var sn := _snap(n)
+		var v = terrain.voxel_from_hit(p, sn)
 		if v == null:
 			return {}
-		var pl := p + n * 0.03
-		return {"type": "voxel", "voxel": v, "face": _snap(n), "place": Vector3i(floori(pl.x), floori(pl.y), floori(pl.z))}
+		var vi: Vector3i = v
+		var sv := Vector3i(roundi(sn.x), roundi(sn.y), roundi(sn.z))
+		# la celda nueva es siempre la vecina del cubo golpeado por la cara que se mira (no necesita suelo debajo)
+		return {"type": "voxel", "voxel": v, "face": sn, "place": Vector3i(vi.x - 42, vi.y, vi.z - 42) + sv}
 	if col.has_meta("blk"):
-		var q := p - n * 0.02
+		var sn2 := _snap(n)
+		var q := p - sn2 * 0.02
 		var c := Vector3i(floori(q.x), floori(q.y), floori(q.z))
 		if not blocks.has_block(c):
 			return {}
-		var ax := absf(n.x)
-		var ay := absf(n.y)
-		var az := absf(n.z)
-		var step := Vector3i.ZERO
-		if ax >= ay and ax >= az:
-			step.x = 1 if n.x > 0 else -1
-		elif ay >= az:
-			step.y = 1 if n.y > 0 else -1
-		else:
-			step.z = 1 if n.z > 0 else -1
-		return {"type": "block", "cell": c, "face": _snap(n), "place": c + step}
+		var step := Vector3i(roundi(sn2.x), roundi(sn2.y), roundi(sn2.z))
+		return {"type": "block", "cell": c, "face": sn2, "place": c + step}
 	return {}
 
 
@@ -404,6 +410,7 @@ func _view_center() -> Vector2:
 ## Colocación en la arista: al mirar hacia abajo desde el borde de un cubo, el bloque va al lado del cubo
 ## donde estás parado (mismo nivel), no en el hueco de abajo; así se construye en línea.
 func _bridge(res: Dictionary, cam: Camera3D) -> Dictionary:
+	return res      # la colocación depende solo de la cara apuntada (sin trucos de arista)
 	if res.is_empty() or sel == "" or not (sel in PLACEABLE):
 		return res
 	var fwd := -cam.global_transform.basis.z
@@ -599,7 +606,7 @@ func _toggle_test() -> void:
 
 
 func _toggle_quick() -> void:
-	quick_place = not quick_place
+	quick_place = true
 	quick_btn.text = "Colocar: rápido" if quick_place else "Colocar: con previa"
 	_cancel_ghost()
 
@@ -652,6 +659,8 @@ func _build_ghost() -> void:
 
 
 func _show_ghost(cell: Vector3i, quiet: bool = false) -> void:
+	_cancel_ghost()      # sin previsualización: se coloca directo
+	return
 	ghost_cell = cell
 	ghost_on = true
 	var why := _can_place(cell)
@@ -825,6 +834,8 @@ func _build_marker() -> void:
 
 
 func _update_marker() -> void:
+	marker.visible = false      # sin contornos sobre el bloque apuntado
+	return
 	var fpo: bool = fp != null and fp.active
 	if target.is_empty() or not (fpo or holding or Input.is_action_pressed("hit")):
 		marker.visible = false
@@ -1372,6 +1383,34 @@ func _unstick(delta: float) -> void:
 			return
 
 
+## Sin suelo debajo (se rompió el bloque que los sostenía) los objetos caen hasta apoyarse.
+func _drop_gravity(d: Dictionary, n: Node3D, delta: float) -> void:
+	var p := n.global_position
+	var below := Vector3i(floori(p.x), floori(p.y - 0.14), floori(p.z))
+	var vy := float(d.get("vy", 0.0))
+	if _drop_solid(below):
+		if vy < 0.0:
+			p.y = float(below.y) + 1.12
+			n.global_position = p
+		d["vy"] = 0.0
+		return
+	vy = maxf(vy - 18.0 * delta, -30.0)
+	d["vy"] = vy
+	p.y += vy * delta
+	if p.y < -40.0:
+		n.queue_free()
+		return
+	n.global_position = p
+
+
+func _drop_solid(c: Vector3i) -> bool:
+	if terrain.solid_world(c):
+		return true
+	if blocks.has_block(c):
+		return not (blocks.get_id(c) in [BW.FLOWER, BW.PLANT, BW.CROP, BW.BAMBOO, BW.TORCH])
+	return false
+
+
 func _update_drops(delta: float) -> void:
 	var chest := player.global_position + Vector3(0, 0.8, 0)
 	for d in drops.duplicate():
@@ -1380,6 +1419,9 @@ func _update_drops(delta: float) -> void:
 			drops.erase(d)
 			continue
 		d["t"] -= delta
+		d["age"] = float(d.get("age", 0.0)) + delta
+		if float(d["age"]) > 0.6:
+			_drop_gravity(d, n, delta)
 		if d["t"] > 0.0:
 			continue
 		var dist := n.global_position.distance_to(chest)
@@ -2497,7 +2539,10 @@ func _build_hud() -> void:
 	quick_btn.add_theme_font_size_override("font_size", 20)
 	quick_btn.position = Vector2(24, 164)
 	quick_btn.pressed.connect(_toggle_quick)
+	quick_btn.visible = false
 	hud.add_child(quick_btn)
+	_build_pause_menu()
+	_apply_controls()
 
 
 func _toast(text: String) -> void:
@@ -2524,13 +2569,222 @@ func _load_cfg() -> void:
 	f.close()
 	if typeof(d) == TYPE_DICTIONARY:
 		render_pref = clampi(int(d.get("render", -1)), -1, 2)
+		opt_btn = clampf(float(d.get("btn", 1.0)), 0.7, 1.5)
+		opt_walk = clampf(float(d.get("walk", 1.0)), 0.5, 2.0)
+		opt_run = clampf(float(d.get("run", 1.0)), 0.5, 2.0)
+		opt_jump = clampf(float(d.get("jump", 1.0)), 0.6, 1.6)
+		opt_sens = clampf(float(d.get("sens", 1.0)), 0.4, 2.5)
+		opt_fov = clampf(float(d.get("fov", 0.0)), -10.0, 30.0)
 
 
 func _save_cfg() -> void:
 	var f := FileAccess.open(CFG, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"render": render_pref}))
+		f.store_string(JSON.stringify({"render": render_pref, "btn": opt_btn, "walk": opt_walk, "run": opt_run, "jump": opt_jump, "sens": opt_sens, "fov": opt_fov}))
 		f.close()
+
+
+func _apply_controls() -> void:
+	if level != null and level.touch != null:
+		level.touch.set_btn_scale(opt_btn)
+	if player != null:
+		player.walk_speed = 3.9 * opt_walk
+		player.run_speed = 6.7 * opt_run
+		player.jump_scale = opt_jump
+	if rig != null:
+		rig.sens = opt_sens
+		rig.set_fov_bonus(opt_fov)
+
+
+func _slider_theme() -> Theme:
+	var th := Theme.new()
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.35, 0.5, 0.35, 0.55)
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 7
+	track.content_margin_bottom = 7
+	th.set_stylebox("slider", "HSlider", track)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.45, 0.78, 0.5)
+	fill.set_corner_radius_all(6)
+	fill.content_margin_top = 7
+	fill.content_margin_bottom = 7
+	th.set_stylebox("grabber_area", "HSlider", fill)
+	th.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	var img := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	for y in range(40):
+		for x in range(40):
+			var dd := Vector2(float(x) - 19.5, float(y) - 19.5).length()
+			if dd < 18.0:
+				img.set_pixel(x, y, Color(1.0, 0.97, 0.85) if dd < 14.0 else Color(0.3, 0.5, 0.3))
+	var tex := ImageTexture.create_from_image(img)
+	th.set_icon("grabber", "HSlider", tex)
+	th.set_icon("grabber_highlight", "HSlider", tex)
+	th.set_icon("grabber_disabled", "HSlider", tex)
+	return th
+
+
+func _slider_row(parent: Node, title: String, mn: float, mx: float, stp: float, key: String) -> void:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 19)
+	parent.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = mn
+	sl.max_value = mx
+	sl.step = stp
+	sl.value = float(get("opt_" + key))
+	sl.custom_minimum_size = Vector2(500, 44)
+	sl.theme = _slider_theme()
+	sl.focus_mode = Control.FOCUS_NONE
+	l.text = _opt_text(title, float(sl.value), key)
+	sl.value_changed.connect(_on_slider.bind(key, title, l))
+	sl.drag_ended.connect(_on_slider_end)
+	parent.add_child(sl)
+
+
+func _opt_text(title: String, v: float, key: String) -> String:
+	if key == "fov":
+		return "%s: %+d°" % [title, int(v)]
+	return "%s: ×%.2f" % [title, v]
+
+
+func _on_slider(v: float, key: String, title: String, l: Label) -> void:
+	set("opt_" + key, v)
+	l.text = _opt_text(title, v, key)
+	_apply_controls()
+
+
+func _on_slider_end(_changed: bool) -> void:
+	_save_cfg()
+
+
+func _menu_btn(parent: Node, b: Button, closes: bool) -> void:
+	if b.get_parent() != null:
+		b.get_parent().remove_child(b)
+	b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	b.offset_left = 0
+	b.offset_top = 0
+	b.offset_right = 0
+	b.offset_bottom = 0
+	b.custom_minimum_size = Vector2(250, 48)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.theme = invui.theme
+	if closes:
+		for cn in b.pressed.get_connections():
+			var cb: Callable = cn["callable"]
+			b.pressed.disconnect(cb)
+			b.pressed.connect(_menu_run.bind(cb))
+	parent.add_child(b)
+
+
+func _menu_run(cb: Callable) -> void:
+	_close_settings()
+	cb.call()
+
+
+func _build_pause_menu() -> void:
+	settings_btn = _top_button("Pausa", 0, 0, _open_settings)
+	settings_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	settings_btn.position = Vector2(24, 164)
+	settings_btn.size = Vector2(170, 40)
+	settings_btn.add_theme_font_size_override("font_size", 18)
+	hud.add_child(settings_btn)
+	settings_panel = PanelContainer.new()
+	settings_panel.theme = invui.theme
+	settings_panel.visible = false
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	settings_panel.add_child(vb)
+	var title := Label.new()
+	title.text = "Menú de juego"
+	title.add_theme_font_size_override("font_size", 28)
+	vb.add_child(title)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	vb.add_child(tabs)
+	var names := ["Configuración", "Mundo y partida", "Pruebas"]
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	vb.add_child(body)
+	for i in range(3):
+		var tb := Button.new()
+		tb.text = str(names[i])
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.add_theme_font_size_override("font_size", 19)
+		tb.custom_minimum_size = Vector2(160, 46)
+		tb.pressed.connect(_menu_tab.bind(i))
+		tabs.add_child(tb)
+		menu_tabs.append(tb)
+		if i == 0:
+			var vsec := VBoxContainer.new()
+			vsec.add_theme_constant_override("separation", 6)
+			body.add_child(vsec)
+			menu_secs.append(vsec)
+		else:
+			var gsec := GridContainer.new()
+			gsec.columns = 2
+			gsec.add_theme_constant_override("h_separation", 10)
+			gsec.add_theme_constant_override("v_separation", 10)
+			body.add_child(gsec)
+			menu_secs.append(gsec)
+	var s0: Node = menu_secs[0]
+	_slider_row(s0, "Tamaño de botones", 0.7, 1.5, 0.05, "btn")
+	_slider_row(s0, "Velocidad al caminar", 0.5, 2.0, 0.05, "walk")
+	_slider_row(s0, "Velocidad al correr", 0.5, 2.0, 0.05, "run")
+	_slider_row(s0, "Fuerza de salto", 0.6, 1.6, 0.05, "jump")
+	_slider_row(s0, "Sensibilidad de cámara", 0.4, 2.5, 0.05, "sens")
+	_slider_row(s0, "Campo de visión", -10.0, 30.0, 1.0, "fov")
+	var s1: Node = menu_secs[1]
+	_menu_btn(s1, creative_btn, true)
+	_menu_btn(s1, blocks_btn, true)
+	_menu_btn(s1, dist_btn, false)
+	_menu_btn(s1, story_btn, true)
+	_menu_btn(s1, story_reset_btn, true)
+	_menu_btn(s1, map_btn, true)
+	_menu_btn(s1, extras_btn, true)
+	_menu_btn(s1, candy_btn, false)
+	var s2: Node = menu_secs[2]
+	_menu_btn(s2, test_btn, true)
+	_menu_btn(s2, reach_btn, false)
+	var cl := Button.new()
+	cl.text = "Cerrar"
+	cl.focus_mode = Control.FOCUS_NONE
+	cl.add_theme_font_size_override("font_size", 22)
+	cl.pressed.connect(_close_settings)
+	vb.add_child(cl)
+	hud.add_child(settings_panel)
+	_menu_tab(0)
+
+
+func _menu_tab(i: int) -> void:
+	for k in range(menu_secs.size()):
+		(menu_secs[k] as Control).visible = (k == i)
+		(menu_tabs[k] as Button).modulate = Color(1.0, 0.9, 0.4) if k == i else Color.WHITE
+
+
+func _open_settings() -> void:
+	if _settings_open or panel_open or not player.control_enabled or level._busy:
+		return
+	_settings_open = true
+	panel_open = true
+	player.control_enabled = false
+	level.touch.hide_controls()
+	settings_panel.visible = true
+	settings_panel.reset_size()
+	if settings_panel.has_meta("fit"):
+		settings_panel.remove_meta("fit")
+	_fit_panel(settings_panel)
+
+
+func _close_settings() -> void:
+	if not _settings_open:
+		return
+	_settings_open = false
+	settings_panel.visible = false
+	panel_open = false
+	player.control_enabled = true
+	level.touch.show_controls()
+	_save_cfg()
 
 
 func _cycle_dist() -> void:

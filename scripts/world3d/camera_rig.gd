@@ -30,7 +30,17 @@ func _ready() -> void:
 	_cam.make_current()
 
 
+var sens := 1.0
+var fov_bonus := 0.0
+
+
+func set_fov_bonus(v: float) -> void:
+	fov_bonus = v
+	_cam.fov = (72.0 if first_person else 64.0) + v
+
+
 func look(rel: Vector2) -> void:
+	rel = rel * sens
 	yaw -= rel.x * 0.0055
 	if first_person:
 		pitch = clampf(pitch - rel.y * 0.004, -1.553, 1.553)   # ±89°: cielo y suelo
@@ -46,12 +56,12 @@ func set_first_person(v: bool) -> void:
 		_tp_pitch = pitch
 		pitch = 0.0
 		_cam.near = 0.04
-		_cam.fov = 72.0
+		_cam.fov = 72.0 + fov_bonus
 		_arm.spring_length = 0.0
 	else:
 		pitch = clampf(_tp_pitch, -1.0, 0.32)
 		_cam.near = 0.1
-		_cam.fov = 64.0
+		_cam.fov = 64.0 + fov_bonus
 
 
 func _unhandled_input(event: InputEvent) -> void:
