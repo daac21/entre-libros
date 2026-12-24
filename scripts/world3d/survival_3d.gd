@@ -2541,7 +2541,7 @@ func _build_hud() -> void:
 	quick_btn.pressed.connect(_toggle_quick)
 	quick_btn.visible = false
 	hud.add_child(quick_btn)
-	_build_pause_menu()
+	_build_pause_menu(hud)
 	_apply_controls()
 
 
@@ -2682,7 +2682,7 @@ func _menu_run(cb: Callable) -> void:
 	cb.call()
 
 
-func _build_pause_menu() -> void:
+func _build_pause_menu(hud: CanvasLayer) -> void:
 	settings_btn = _top_button("Pausa", 0, 0, _open_settings)
 	settings_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	settings_btn.position = Vector2(24, 164)

@@ -414,17 +414,17 @@ func _build_cliffs(lava_sh: Shader) -> void:
 		lq.position = Vector3(c.x, fy + 0.4, c.y)
 		lq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lq)
-		var slab_len := 3.6
-		var gap := 1.9
+		var slab_len := 4.6
+		var gap := 1.0
 		var start := -(3.0 * slab_len + 2.0 * gap) * 0.5
 		for i in range(3):
 			var sp := start + slab_len * 0.5 + float(i) * (slab_len + gap)
 			var lat := 0.0
 			var off := 0.0
 			if ci == 1:
-				lat = 1.6 * (1.0 if i % 2 == 0 else -1.0)        # zigzag
+				lat = 0.8 * (1.0 if i % 2 == 0 else -1.0)        # zigzag
 			if ci == 2:
-				off = 0.45 * float(i)                              # escalones hacia arriba
+				off = 0.3 * float(i)                              # escalones hacia arriba
 			var top := lerpf(y0, y1, clampf((sp + 8.8) / 17.6, 0.0, 1.0)) + off
 			var w := c + d * sp + nrm * lat
 			var body := StaticBody3D.new()
@@ -433,19 +433,19 @@ func _build_cliffs(lava_sh: Shader) -> void:
 			body.position = Vector3(w.x, top - 0.45, w.y)
 			body.rotation.y = atan2(d.x, d.y)
 			var box := BoxMesh.new()
-			box.size = Vector3(4.2, 0.9, slab_len)
+			box.size = Vector3(5.0, 0.9, slab_len)
 			var mi := MeshInstance3D.new()
 			mi.mesh = box
 			mi.material_override = stone
 			body.add_child(mi)
 			var cs := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = Vector3(4.2, 0.9, slab_len)
+			bs.size = Vector3(5.0, 0.9, slab_len)
 			cs.shape = bs
 			body.add_child(cs)
 			var cap := MeshInstance3D.new()
 			var cm := BoxMesh.new()
-			cm.size = Vector3(4.4, 0.12, slab_len + 0.2)
+			cm.size = Vector3(5.2, 0.12, slab_len + 0.2)
 			cap.mesh = cm
 			cap.material_override = trim
 			cap.position = Vector3(0, 0.45, 0)

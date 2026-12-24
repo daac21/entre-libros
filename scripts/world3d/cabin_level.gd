@@ -72,7 +72,6 @@ func _ready() -> void:
 	var cabin := CabinBuilder.build_cabin(self)
 	_door = cabin["door"]
 	_door_shape = cabin["door_shape"]
-	CabinBuilder.build_interior(self)
 	if not CabinBuilder.BLOCK_CABIN:
 		CabinBuilder.build_details(self)
 	var ext := CabinBuilder.build_exterior(self, noise)
@@ -89,7 +88,6 @@ func _ready() -> void:
 	blocks.setup(terrain, player)
 	blocks.populate_trees(ext["trees"])
 	survival.setup(self, terrain, blocks)
-	CabinBlocks.build(blocks, terrain, survival)
 	survival.place_start_table()
 	var hunger := Hunger3D.new()
 	hunger.name = "Hunger"
@@ -436,17 +434,7 @@ func _poi(key: String, pos: Vector3, prompt: String, height: float = 1.6, radius
 
 func _build_interactables() -> void:
 	var P := CabinBuilder.POI
-	_poi("sign", P["sign"], "Leer letrero", 2.1)
-	_poi("campfire", P["campfire"], "Calentarse", 1.6, 3.2)
-	_poi("doghouse", P["doghouse"], "Casita de Candy", 1.7, 2.8)
-	_poi("garden", P["garden"], "Ver huerto", 1.4, 2.8)
 	_poi("tree", P["tree"], "Árbol de páginas", 3.2, 4.0)
-	_poi("book", Vector3(-0.95, 0.9, 0.2), "Leer libro", 0.7, 2.0)
-	_poi("shelf", Vector3(-2.3, 1.3, -2.1), "Revisar estantería", 1.2, 2.4)
-	_poi("bed", Vector3(1.9, 0.6, -1.6), "Ver cama", 1.0, 2.4)
-	_poi("fireplace", Vector3(2.3, 0.8, -0.5), "Chimenea", 1.1, 2.2)
-	_poi("chest", Vector3(-2.7, 0.5, 2.0), "Abrir cofre", 0.9, 2.0)
-	_poi("potions", Vector3(-3.0, 1.5, 0.9), "Ver frascos", 0.8, 2.0)
 	if CabinBuilder.BLOCK_CABIN:
 		return   # la puerta ahora es un bloque: se abre tocándola
 	var d := Interactable3D.new()

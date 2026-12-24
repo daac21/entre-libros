@@ -84,6 +84,11 @@ var home := Vector3.ZERO
 var heading := 0.0
 var calm := 0.0
 var fed := 0
+var tamed := false          # domesticado: no desaparece, se queda en su corral y se guarda
+var love := 0.0             # ganas de criar (se activa con su comida favorita)
+var breed_cd := 0.0
+var age := 1.0              # 0 cría · 1 adulto
+var _love_t := 0.0
 var tap_cd := 0.0
 var auto_cd := 0.0
 var _phase := 0.0
@@ -142,7 +147,11 @@ func hurt(dmg: float, _from: Node) -> void:
 
 
 func _die() -> void:
-	var meat: int = int(MEAT.get(species, 1))
+	var meat: int = int(MEAT.get(species, 1)) if age >= 1.0 else 1
+	var extra := {"vaca": ["cuero", 2], "cerdo": ["cuero", 1], "oveja": ["lana", 2], "gallina": ["pluma", 2], "cabra": ["cuero", 1]}
+	if age >= 1.0 and extra.has(species):
+		for k in int(extra[species][1]):
+			survival._spawn_drop(str(extra[species][0]), global_position + Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)))
 	for i in meat:
 		survival._spawn_drop("carne_cruda", global_position + Vector3(randf_range(-0.3, 0.3), 0.5, randf_range(-0.3, 0.3)))
 	if randf() < 0.3:
@@ -320,11 +329,23 @@ func _horns(hb, kind: String, r: float) -> void:
 
 # ---------------------------------------------------------------- interacción
 func _is_feed(k: String) -> bool:
-	return ItemDB.CROPS.has(k) or k == "manzana" or k == "bayas"
+	return ItemDB.CROPS.has(k) or k == "manzana" or k == "bayas" or (species == "gallina" and ItemDB.is_seed(k))
+
+
+## Comida favorita de cada especie: con ella entran en celo y se pueden criar.
+func _likes(k: String) -> bool:
+	match species:
+		"gallina":
+			return ItemDB.is_seed(k) or k == "trigo" or k == "maiz"
+		"vaca", "oveja", "cabra":
+			return k == "trigo" or k == "lechuga" or k == "zanahoria"
+		"cerdo":
+			return k == "zanahoria" or k == "papa" or k == "calabaza"
+	return false
 
 
 func _tap_ready() -> bool:
-	return spec.has("tap") and tap_cd <= 0.0
+	return spec.has("tap") and tap_cd <= 0.0 and age >= 1.0 and tamed
 
 
 func _prompt() -> String:
@@ -347,6 +368,12 @@ func _on_interact(_by: Node) -> void:
 		if int(survival.inv[held]) <= 0:
 			survival.inv.erase(held)
 		fed += 1
+		if bool(spec["dom"]):
+			tamed = true
+			home = global_position          # el corral: donde lo alimentas
+			if age >= 1.0 and breed_cd <= 0.0 and _likes(held):
+				love = 40.0
+				survival._toast("%s quiere criar: junta dos" % spec["name"])
 		calm = 60.0
 		tap_cd = minf(tap_cd, 12.0)
 		auto_cd = auto_cd * 0.5
@@ -398,7 +425,7 @@ func _pick_state() -> void:
 	elif r < rest_p + 0.45:
 		st = S.WALK
 		var a := randf() * TAU
-		var d := randf_range(2.0, float(spec["home"]))
+		var d := randf_range(2.0, minf(float(spec["home"]), 4.5 if tamed else 99.0))
 		target = home + Vector3(cos(a) * d, 0.0, sin(a) * d)
 		st_t = 12.0
 	else:
@@ -416,11 +443,19 @@ func _pick_state() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if global_position.y < -40.0:
+	if global_position.y < -40.0 and not tamed:
 		queue_free()
 		return
-	# LOD: lejos se actualiza 1 de cada 4 cuadros y a más de 70 m el modelo se oculta
 	var fd2: float = (player.global_position - global_position).length_squared()
+	if tamed and (fd2 > 2025.0 or not fauna._loaded(global_position.x, global_position.z)):
+		velocity = Vector3.ZERO      # corral lejano: se queda quieto hasta que el terreno vuelva a cargar
+		model.visible = false
+		return
+	if tamed and global_position.y < -30.0:
+		global_position.y = float(fauna.terrain.column_top(floori(global_position.x), floori(global_position.z))) + 0.8
+		velocity = Vector3.ZERO
+	_grow_and_breed(delta)
+	# LOD: lejos se actualiza 1 de cada 4 cuadros y a más de 70 m el modelo se oculta
 	model.visible = fd2 < 4900.0
 	if fd2 > 2500.0:
 		_lod_acc += delta
@@ -507,12 +542,12 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 17.0 * delta
 	else:
 		velocity.y = -1.0
-		if is_on_wall() and spd > 0.1:
-			velocity.y = 6.0
+		if is_on_wall() and spd > 0.1 and not tamed:
+			velocity.y = 6.0       # los domesticados no saltan vallas
 	move_and_slide()
 
 	# productos y sonido
-	if spec.has("auto"):
+	if spec.has("auto") and tamed and age >= 1.0:
 		auto_cd -= delta
 		if auto_cd <= 0.0:
 			var au: Array = spec["auto"]
@@ -530,6 +565,24 @@ func _physics_process(delta: float) -> void:
 		_prompt_t = 0.5
 		hit.set_prompt(_prompt())
 	_animate(delta, spd, d)
+
+
+func _grow_and_breed(delta: float) -> void:
+	if age < 1.0:
+		age = minf(1.0, age + delta / 180.0)
+		model.scale = Vector3.ONE * _scale * lerpf(0.5, 1.0, age)
+	breed_cd = maxf(0.0, breed_cd - delta)
+	if love > 0.0:
+		love -= delta
+		_love_t -= delta
+		if _love_t <= 0.0:
+			_love_t = 1.0
+			for o in get_tree().get_nodes_in_group("fauna3d"):
+				if o == self or o.species != species or not o.tamed or o.love <= 0.0 or o.age < 1.0:
+					continue
+				if o.global_position.distance_to(global_position) < 3.5:
+					fauna.breed(self, o)
+					break
 
 
 func _player_has_feed() -> bool:

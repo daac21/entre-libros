@@ -54,7 +54,7 @@ static func terrain_height(x: float, z: float, n: FastNoiseLite) -> float:
 	var d := sqrt(x * x + z * z)
 	var h := n.get_noise_2d(x, z) * 2.4 + n.get_noise_2d(x * 2.4 + 40.0, z * 2.4) * 0.45
 	h += smoothf(22.0, 42.0, d) * 5.5
-	var flat := smoothf(9.0, 17.0, d)
+	var flat := smoothf(CLEAR_R, CLEAR_R + 10.0, d)
 	var corridor := 1.0
 	if z > -1.0 and z < 38.0:
 		var near_path := smoothf(2.0, 6.0, absf(x - path_x(z)))
@@ -124,6 +124,8 @@ static func _ground_color(a: Vector3, b: Vector3, c: Vector3, n: FastNoiseLite, 
 # ---------------------------------------------------------------- cabaña
 ## true = la cabaña es de bloques del juego (ver cabin_blocks.gd) y no se dibuja la antigua.
 const BLOCK_CABIN := true
+const DECOR := false      # decoración fija de la zona de construcción (cerca, farolas, fogata, huerto...): desactivada
+const CLEAR_R := 20.0     # radio despejado alrededor del inicio
 
 
 static func build_cabin(parent: Node3D) -> Dictionary:
@@ -431,76 +433,77 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	var b := LP.Builder.new(true)
 	var em := LP.Builder.new(true)
 	# (el camino de piedras ahora son bloques reales: cabin_blocks.gd)
-	# --- cerca baja a los lados del camino
-	for side in [-1.0, 1.0]:
-		var fz := 6.0
-		while fz < 17.0:
-			var fx: float = side * 4.4 + path_x(fz) * 0.2
-			b.add(LP.box(Vector3(0.14, 1.0, 0.14)), LP.xf(Vector3(fx, 0.5, fz)), PLANK.darkened(0.15))
-			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.8, fz + 1.0)), PLANK)
-			b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.45, fz + 1.0)), PLANK)
-			LP.box_collider(parent, Vector3(fx, 0.7, fz + 1.0), Vector3(0.3, 1.4, 2.0))
-			fz += 2.0
-	# --- letrero con flechas
-	var sg: Vector3 = POI["sign"]
-	b.add(LP.cyl(0.07, 0.08, 1.7, 6), LP.xf(sg + Vector3(0, 0.85, 0)), LOG2)
-	b.add(LP.box(Vector3(1.1, 0.3, 0.06)), LP.xf(sg + Vector3(0.3, 1.5, 0), Vector3(0, -6, 3)), PLANK)
-	b.add(LP.prism(Vector3(0.3, 0.3, 0.06), 0.5), LP.xf(sg + Vector3(0.95, 1.5, 0), Vector3(0, -6, -90)), PLANK)
-	b.add(LP.box(Vector3(0.9, 0.26, 0.06)), LP.xf(sg + Vector3(-0.2, 1.1, 0), Vector3(0, 8, -3)), PLANK.darkened(0.12))
-	# --- farolas con luz
-	for lp in [Vector3(-1.9, 0, 9.0), Vector3(2.0, 0, 15.0), Vector3(-1.5, 0, 4.6)]:
-		b.add(LP.cyl(0.05, 0.07, 2.0, 6), LP.xf(lp + Vector3(0, 1.0, 0)), Color(0.18, 0.14, 0.12))
-		b.add(LP.cyl(0.15, 0.09, 0.28, 6), LP.xf(lp + Vector3(0, 2.1, 0)), Color(0.2, 0.17, 0.14))
-		em.add(LP.sphere(0.11, 8, 4), LP.xf(lp + Vector3(0, 2.1, 0)), Color(1.0, 0.82, 0.45))
-		out["lights"].append({"pos": lp + Vector3(0, 2.1, 0), "range": 8.0, "energy": 0.8, "color": Color(1.0, 0.8, 0.5)})
-	# --- fogata con troncos-asiento
-	var cf: Vector3 = POI["campfire"]
-	for k in 8:
-		var a := float(k) / 8.0 * TAU
-		b.add(LP.sphere(0.2, 6, 3), LP.xf(cf + Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3.ZERO, Vector3(1, 0.7, 1)), Color(0.5, 0.5, 0.56).lerp(Color(0.38, 0.38, 0.44), rng.randf()))
-	for k in 3:
-		b.add(LP.capsule(0.07, 0.8, 7, 3), LP.xf(cf + Vector3(0, 0.15, 0), Vector3(80, k * 60.0, 0)), Color(0.3, 0.18, 0.1))
-	for k in 3:
-		em.add(LP.cone(0.18 - float(k) * 0.04, 0.6 + float(k) * 0.1, 6), LP.xf(cf + Vector3(sin(float(k) * 2.0) * 0.05, 0.4 + float(k) * 0.05, cos(float(k) * 2.0) * 0.05)), Color(1.0, 0.55 - float(k) * 0.1, 0.12))
-	for a in [0.5, 2.7, 4.4]:
-		b.add(LP.cyl(0.22, 0.22, 0.4, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.2, sin(a) * 2.0)), LOG.lerp(LOG2, rng.randf()))
-		b.add(LP.cyl(0.19, 0.19, 0.04, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.41, sin(a) * 2.0)), PLANK)
-	out["lights"].append({"pos": cf + Vector3(0, 0.9, 0), "range": 9.0, "energy": 1.6, "color": Color(1.0, 0.6, 0.3), "flicker": true})
-	# --- casita de Candy
-	var dh: Vector3 = POI["doghouse"]
-	b.add(LP.box(Vector3(1.1, 0.8, 1.2)), LP.xf(dh + Vector3(0, 0.4, 0)), Color(0.78, 0.35, 0.35))
-	b.add(LP.prism(Vector3(1.4, 0.55, 1.3), 0.5), LP.xf(dh + Vector3(0, 1.07, 0), Vector3(0, 90, 0)), ROOF_A)
-	b.add(LP.cyl(0.3, 0.3, 0.1, 10), LP.xf(dh + Vector3(0, 0.3, 0.6), Vector3(90, 0, 0)), Color(0.12, 0.08, 0.1))
-	b.add(LP.box(Vector3(0.6, 0.35, 0.1)), LP.xf(dh + Vector3(0, 0.17, 0.6)), Color(0.12, 0.08, 0.1))
-	b.add(LP.box(Vector3(0.5, 0.14, 0.05)), LP.xf(dh + Vector3(0, 0.78, 0.63)), Color(0.97, 0.9, 0.7))
-	b.add(LP.cyl(0.2, 0.15, 0.1, 10), LP.xf(dh + Vector3(0.9, 0.05, 0.9)), Color(0.45, 0.25, 0.6))
-	# --- huerto con calabazas y verduras
-	var gd: Vector3 = POI["garden"]
-	b.add(LP.box(Vector3(3.0, 0.3, 1.6)), LP.xf(gd + Vector3(0, 0.15, 0)), LOG2)
-	b.add(LP.box(Vector3(2.8, 0.1, 1.4)), LP.xf(gd + Vector3(0, 0.3, 0)), Color(0.28, 0.17, 0.12))
-	for k in 5:
-		b.add(LP.sphere(0.24, 9, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.5, 0.35 - float(k % 2) * 0.1), Vector3(0, rng.randf() * 90.0, 0), Vector3(1.15, 0.85, 1.15)), Color(0.96, 0.52, 0.12).lerp(Color(0.85, 0.4, 0.1), rng.randf()))
-		b.add(LP.cyl(0.03, 0.04, 0.1, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.74, 0.35 - float(k % 2) * 0.1)), Color(0.3, 0.5, 0.2))
-	for k in 5:
-		b.add(LP.sphere(0.2, 8, 4), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.45, -0.35)), Color(0.35, 0.68, 0.34).lerp(Color(0.5, 0.78, 0.4), rng.randf()))
-	# --- leña apilada junto a la cabaña, tocón con hacha
-	for row in 3:
-		for k in (4 - row):
-			b.add(LP.cyl(0.14, 0.14, 1.0, 7), LP.xf(Vector3(-4.35, 0.15 + float(row) * 0.27, 0.3 + float(k) * 0.3 + float(row) * 0.15), Vector3(90, 0, 0)), LOG.lerp(PLANK, rng.randf()))
-	b.add(LP.cyl(0.35, 0.4, 0.5, 8), LP.xf(Vector3(-5.0, 0.25, 4.3)), LOG2)
-	b.add(LP.cyl(0.33, 0.33, 0.03, 8), LP.xf(Vector3(-5.0, 0.51, 4.3)), PLANK)
-	b.add(LP.box(Vector3(0.06, 0.75, 0.06)), LP.xf(Vector3(-5.0, 0.8, 4.3), Vector3(0, 0, 20)), LOG)
-	b.add(LP.box(Vector3(0.25, 0.18, 0.04)), LP.xf(Vector3(-4.88, 1.1, 4.3), Vector3(0, 0, 20)), Color(0.7, 0.72, 0.78))
-	# --- barril, cajas y mecedora en el porche
-	b.add(LP.cyl(0.34, 0.3, 0.75, 9), LP.xf(Vector3(1.9, 0.38, 4.6)), Color(0.5, 0.3, 0.17))
-	for h in [0.2, 0.55]:
-		b.add(LP.cyl(0.355, 0.355, 0.05, 9), LP.xf(Vector3(1.9, h, 4.6)), Color(0.3, 0.3, 0.36))
-	b.add(LP.box(Vector3(0.6, 0.5, 0.6)), LP.xf(Vector3(2.3, 0.25, 3.7), Vector3(0, 20, 0)), PLANK)
-	b.add(LP.box(Vector3(0.45, 0.4, 0.45)), LP.xf(Vector3(2.4, 0.7, 3.7), Vector3(0, -10, 0)), PLANK.darkened(0.15))
-	b.add(LP.box(Vector3(0.6, 0.06, 0.6)), LP.xf(Vector3(-2.2, 0.5, 4.2)), PLANK)
-	b.add(LP.box(Vector3(0.6, 0.7, 0.06)), LP.xf(Vector3(-2.2, 0.88, 4.5), Vector3(-12, 0, 0)), PLANK)
-	for rx in [-2.45, -1.95]:
-		b.add(LP.torus(0.8, 0.86, 14, 4), LP.xf(Vector3(rx, 0.22, 4.2), Vector3(0, 0, 90), Vector3(1, 0.16, 0.6)), DARKWOOD)
+	if DECOR:
+		# --- cerca baja a los lados del camino
+		for side in [-1.0, 1.0]:
+			var fz := 6.0
+			while fz < 17.0:
+				var fx: float = side * 4.4 + path_x(fz) * 0.2
+				b.add(LP.box(Vector3(0.14, 1.0, 0.14)), LP.xf(Vector3(fx, 0.5, fz)), PLANK.darkened(0.15))
+				b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.8, fz + 1.0)), PLANK)
+				b.add(LP.box(Vector3(0.1, 0.1, 1.95)), LP.xf(Vector3(fx, 0.45, fz + 1.0)), PLANK)
+				LP.box_collider(parent, Vector3(fx, 0.7, fz + 1.0), Vector3(0.3, 1.4, 2.0))
+				fz += 2.0
+		# --- letrero con flechas
+		var sg: Vector3 = POI["sign"]
+		b.add(LP.cyl(0.07, 0.08, 1.7, 6), LP.xf(sg + Vector3(0, 0.85, 0)), LOG2)
+		b.add(LP.box(Vector3(1.1, 0.3, 0.06)), LP.xf(sg + Vector3(0.3, 1.5, 0), Vector3(0, -6, 3)), PLANK)
+		b.add(LP.prism(Vector3(0.3, 0.3, 0.06), 0.5), LP.xf(sg + Vector3(0.95, 1.5, 0), Vector3(0, -6, -90)), PLANK)
+		b.add(LP.box(Vector3(0.9, 0.26, 0.06)), LP.xf(sg + Vector3(-0.2, 1.1, 0), Vector3(0, 8, -3)), PLANK.darkened(0.12))
+		# --- farolas con luz
+		for lp in [Vector3(-1.9, 0, 9.0), Vector3(2.0, 0, 15.0), Vector3(-1.5, 0, 4.6)]:
+			b.add(LP.cyl(0.05, 0.07, 2.0, 6), LP.xf(lp + Vector3(0, 1.0, 0)), Color(0.18, 0.14, 0.12))
+			b.add(LP.cyl(0.15, 0.09, 0.28, 6), LP.xf(lp + Vector3(0, 2.1, 0)), Color(0.2, 0.17, 0.14))
+			em.add(LP.sphere(0.11, 8, 4), LP.xf(lp + Vector3(0, 2.1, 0)), Color(1.0, 0.82, 0.45))
+			out["lights"].append({"pos": lp + Vector3(0, 2.1, 0), "range": 8.0, "energy": 0.8, "color": Color(1.0, 0.8, 0.5)})
+		# --- fogata con troncos-asiento
+		var cf: Vector3 = POI["campfire"]
+		for k in 8:
+			var a := float(k) / 8.0 * TAU
+			b.add(LP.sphere(0.2, 6, 3), LP.xf(cf + Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3.ZERO, Vector3(1, 0.7, 1)), Color(0.5, 0.5, 0.56).lerp(Color(0.38, 0.38, 0.44), rng.randf()))
+		for k in 3:
+			b.add(LP.capsule(0.07, 0.8, 7, 3), LP.xf(cf + Vector3(0, 0.15, 0), Vector3(80, k * 60.0, 0)), Color(0.3, 0.18, 0.1))
+		for k in 3:
+			em.add(LP.cone(0.18 - float(k) * 0.04, 0.6 + float(k) * 0.1, 6), LP.xf(cf + Vector3(sin(float(k) * 2.0) * 0.05, 0.4 + float(k) * 0.05, cos(float(k) * 2.0) * 0.05)), Color(1.0, 0.55 - float(k) * 0.1, 0.12))
+		for a in [0.5, 2.7, 4.4]:
+			b.add(LP.cyl(0.22, 0.22, 0.4, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.2, sin(a) * 2.0)), LOG.lerp(LOG2, rng.randf()))
+			b.add(LP.cyl(0.19, 0.19, 0.04, 8), LP.xf(cf + Vector3(cos(a) * 2.0, 0.41, sin(a) * 2.0)), PLANK)
+		out["lights"].append({"pos": cf + Vector3(0, 0.9, 0), "range": 9.0, "energy": 1.6, "color": Color(1.0, 0.6, 0.3), "flicker": true})
+		# --- casita de Candy
+		var dh: Vector3 = POI["doghouse"]
+		b.add(LP.box(Vector3(1.1, 0.8, 1.2)), LP.xf(dh + Vector3(0, 0.4, 0)), Color(0.78, 0.35, 0.35))
+		b.add(LP.prism(Vector3(1.4, 0.55, 1.3), 0.5), LP.xf(dh + Vector3(0, 1.07, 0), Vector3(0, 90, 0)), ROOF_A)
+		b.add(LP.cyl(0.3, 0.3, 0.1, 10), LP.xf(dh + Vector3(0, 0.3, 0.6), Vector3(90, 0, 0)), Color(0.12, 0.08, 0.1))
+		b.add(LP.box(Vector3(0.6, 0.35, 0.1)), LP.xf(dh + Vector3(0, 0.17, 0.6)), Color(0.12, 0.08, 0.1))
+		b.add(LP.box(Vector3(0.5, 0.14, 0.05)), LP.xf(dh + Vector3(0, 0.78, 0.63)), Color(0.97, 0.9, 0.7))
+		b.add(LP.cyl(0.2, 0.15, 0.1, 10), LP.xf(dh + Vector3(0.9, 0.05, 0.9)), Color(0.45, 0.25, 0.6))
+		# --- huerto con calabazas y verduras
+		var gd: Vector3 = POI["garden"]
+		b.add(LP.box(Vector3(3.0, 0.3, 1.6)), LP.xf(gd + Vector3(0, 0.15, 0)), LOG2)
+		b.add(LP.box(Vector3(2.8, 0.1, 1.4)), LP.xf(gd + Vector3(0, 0.3, 0)), Color(0.28, 0.17, 0.12))
+		for k in 5:
+			b.add(LP.sphere(0.24, 9, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.5, 0.35 - float(k % 2) * 0.1), Vector3(0, rng.randf() * 90.0, 0), Vector3(1.15, 0.85, 1.15)), Color(0.96, 0.52, 0.12).lerp(Color(0.85, 0.4, 0.1), rng.randf()))
+			b.add(LP.cyl(0.03, 0.04, 0.1, 5), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.74, 0.35 - float(k % 2) * 0.1)), Color(0.3, 0.5, 0.2))
+		for k in 5:
+			b.add(LP.sphere(0.2, 8, 4), LP.xf(gd + Vector3(-1.1 + float(k) * 0.55, 0.45, -0.35)), Color(0.35, 0.68, 0.34).lerp(Color(0.5, 0.78, 0.4), rng.randf()))
+		# --- leña apilada junto a la cabaña, tocón con hacha
+		for row in 3:
+			for k in (4 - row):
+				b.add(LP.cyl(0.14, 0.14, 1.0, 7), LP.xf(Vector3(-4.35, 0.15 + float(row) * 0.27, 0.3 + float(k) * 0.3 + float(row) * 0.15), Vector3(90, 0, 0)), LOG.lerp(PLANK, rng.randf()))
+		b.add(LP.cyl(0.35, 0.4, 0.5, 8), LP.xf(Vector3(-5.0, 0.25, 4.3)), LOG2)
+		b.add(LP.cyl(0.33, 0.33, 0.03, 8), LP.xf(Vector3(-5.0, 0.51, 4.3)), PLANK)
+		b.add(LP.box(Vector3(0.06, 0.75, 0.06)), LP.xf(Vector3(-5.0, 0.8, 4.3), Vector3(0, 0, 20)), LOG)
+		b.add(LP.box(Vector3(0.25, 0.18, 0.04)), LP.xf(Vector3(-4.88, 1.1, 4.3), Vector3(0, 0, 20)), Color(0.7, 0.72, 0.78))
+		# --- barril, cajas y mecedora en el porche
+		b.add(LP.cyl(0.34, 0.3, 0.75, 9), LP.xf(Vector3(1.9, 0.38, 4.6)), Color(0.5, 0.3, 0.17))
+		for h in [0.2, 0.55]:
+			b.add(LP.cyl(0.355, 0.355, 0.05, 9), LP.xf(Vector3(1.9, h, 4.6)), Color(0.3, 0.3, 0.36))
+		b.add(LP.box(Vector3(0.6, 0.5, 0.6)), LP.xf(Vector3(2.3, 0.25, 3.7), Vector3(0, 20, 0)), PLANK)
+		b.add(LP.box(Vector3(0.45, 0.4, 0.45)), LP.xf(Vector3(2.4, 0.7, 3.7), Vector3(0, -10, 0)), PLANK.darkened(0.15))
+		b.add(LP.box(Vector3(0.6, 0.06, 0.6)), LP.xf(Vector3(-2.2, 0.5, 4.2)), PLANK)
+		b.add(LP.box(Vector3(0.6, 0.7, 0.06)), LP.xf(Vector3(-2.2, 0.88, 4.5), Vector3(-12, 0, 0)), PLANK)
+		for rx in [-2.45, -1.95]:
+			b.add(LP.torus(0.8, 0.86, 14, 4), LP.xf(Vector3(rx, 0.22, 4.2), Vector3(0, 0, 90), Vector3(1, 0.16, 0.6)), DARKWOOD)
 	# --- gran árbol de las páginas (detrás de la cabaña)
 	var tp: Vector3 = POI["tree"]
 	b.add(LP.cyl(0.8, 1.2, 7.0, 9), LP.xf(tp + Vector3(0, 3.5, 0)), Color(0.34, 0.22, 0.2))
@@ -527,7 +530,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 	LP.box_collider(parent, tp + Vector3(0, 3, 0), Vector3(2.0, 6.0, 2.0))
 	# --- bosque (MultiMesh): pinos y árboles redondos
 	# árboles: solo se decide DÓNDE van (misma distribución de siempre); los cubos los arma BlockWorld
-	var tree_sets := [[0, 34], [1, 20], [2, 8]]
+	var tree_sets := [[0, 18], [1, 12], [2, 5]]
 	for set in tree_sets:
 		var count := 0
 		var tries := 0
@@ -556,11 +559,11 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 		var a := float(k) * 1.57
 		var gh := 0.35 + float(k % 2) * 0.2
 		grass.add(LP.box(Vector3(0.07, gh, 0.07)), LP.xf(Vector3(cos(a) * 0.22, gh * 0.5, sin(a) * 0.22)), Color(0.38, 0.72, 0.32).lerp(Color(0.2, 0.55, 0.3), float(k) / 3.0))
-	parent.add_child(_scatter(grass.build(), LP.vmat(0.9), n, rng, 380, 2.0, 40.0, 0.7, 1.4, true))
-	var bushes := _scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 44, 9.0, 38.0, 0.8, 1.7, true)
+	parent.add_child(_scatter(grass.build(), LP.vmat(0.9), n, rng, 130, CLEAR_R, 40.0, 0.7, 1.4, true))
+	var bushes := _scatter(bush.build(), LP.vmat(0.9, 0.1), n, rng, 16, CLEAR_R, 38.0, 0.8, 1.7, true)
 	parent.add_child(bushes)
 	_collide_scatter(parent, bushes, Vector3(1.5, 1.0, 1.2))
-	var rocks := _scatter(rock.build(), LP.vmat(0.9), n, rng, 26, 7.0, 38.0, 0.6, 1.6, true)
+	var rocks := _scatter(rock.build(), LP.vmat(0.9), n, rng, 12, CLEAR_R, 38.0, 0.6, 1.6, true)
 	parent.add_child(rocks)
 	_collide_scatter(parent, rocks, Vector3(1.4, 0.8, 1.1))
 	var flower_cols := [Color(1.0, 0.45, 0.62), Color(1.0, 0.85, 0.35), Color(0.62, 0.52, 1.0), Color(0.5, 0.9, 0.95)]
@@ -569,15 +572,15 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 		fl.add(LP.box(Vector3(0.05, 0.32, 0.05)), LP.xf(Vector3(0, 0.16, 0)), Color(0.25, 0.58, 0.3))
 		fl.add(LP.box(Vector3(0.2, 0.1, 0.2)), LP.xf(Vector3(0, 0.37, 0)), fc)
 		fl.add(LP.box(Vector3(0.08, 0.06, 0.08)), LP.xf(Vector3(0, 0.44, 0)), Color(1.0, 0.95, 0.6))
-		parent.add_child(_scatter(fl.build(), LP.vmat(0.8), n, rng, 85, 3.5, 36.0, 0.8, 1.5, false))
+		parent.add_child(_scatter(fl.build(), LP.vmat(0.8), n, rng, 24, CLEAR_R, 36.0, 0.8, 1.5, false))
 	# hongos luminosos
 	var caps := LP.Builder.new(true)
 	var stems := LP.Builder.new(true)
 	var mush_col := [Color(0.35, 0.95, 0.9), Color(0.75, 0.5, 1.0), Color(1.0, 0.6, 0.85)]
-	for c in 16:
+	for c in 7:
 		var cx := rng.randf_range(-30.0, 30.0)
 		var cz := rng.randf_range(-30.0, 30.0)
-		if Vector2(cx, cz).length() < 12.0 or (cz > 0.0 and cz < 36.0 and absf(cx - path_x(cz)) < 4.5):
+		if Vector2(cx, cz).length() < CLEAR_R or (cz > 0.0 and cz < 36.0 and absf(cx - path_x(cz)) < 4.5):
 			continue
 		cx = floorf(cx) + 0.5
 		cz = floorf(cz) + 0.5
@@ -597,7 +600,7 @@ static func build_exterior(parent: Node3D, n: FastNoiseLite) -> Dictionary:
 
 
 static func _tree_spot_ok(x: float, z: float) -> bool:
-	if Vector2(x, z).length() < 11.5:
+	if Vector2(x, z).length() < CLEAR_R:
 		return false
 	if maxf(absf(x), absf(z)) > 29.0 or lake_dist(x, z) < 1.5:
 		return false

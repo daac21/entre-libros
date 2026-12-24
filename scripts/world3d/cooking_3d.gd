@@ -1,21 +1,43 @@
 extends Node
-## Minijuegos de cocina: cada receta es una cadena de pasos (lavar, pelar, cortar...).
+## Minijuegos de cocina: cada paso es una actividad visual en pantalla completa
+## (cortar deslizando, pelar, lavar frotando, batir en círculos, amasar al ritmo, sartén, horno, emplatar).
 ## La calidad final (0-100) sale del promedio de los pasos y decide cuántos platos salen.
 
 const Kitchen := preload("res://scripts/world3d/kitchen_db.gd")
 const ItemDB := preload("res://scripts/world3d/item_db.gd")
-const BAR_W := 560.0
-const BAR_H := 44.0
+const Stage := preload("res://scripts/world3d/kitchen_stage_3d.gd")
+
+# paso -> [actividad, n, tiempo]
+const KINDS := {
+	"lavar": ["scrub", 0, 8.0], "pelar": ["peel", 0, 10.0], "cortar": ["cut", 5, 12.0],
+	"mezclar": ["stir", 4, 9.0], "batir": ["stir", 6, 9.0], "amasar": ["knead", 4, 0.0],
+	"temperatura": ["heat", 0, 7.0], "voltear": ["flip", 3, 0.0], "tiempo": ["done", 0, 6.5],
+	"hornear": ["done", 0, 9.0], "emplatar": ["plate", 0, 14.0],
+}
+const HINTS := {
+	"lavar": "Frota con el dedo sobre las manchas hasta limpiar todo",
+	"pelar": "Desliza el dedo de lado a lado sobre cada franja para pelarla",
+	"cortar": "Desliza el dedo de arriba abajo sobre el alimento para cortarlo en partes parejas",
+	"mezclar": "Dibuja círculos con el dedo alrededor del tazón",
+	"batir": "Dibuja círculos rápidos alrededor del tazón",
+	"amasar": "Toca cuando el aro llegue al borde de la masa",
+	"temperatura": "Mantén presionado para subir el fuego y suelta para bajar: quédate en la zona verde",
+	"voltear": "Toca la sartén cuando el aro esté verde para voltear",
+	"tiempo": "Mira cómo se dora y toca ¡SACAR! en su punto, antes de que se queme",
+	"hornear": "Mira cómo se dora en el horno y toca ¡SACAR! en su punto",
+	"emplatar": "Arrastra los ingredientes al plato en orden: 1, 2, 3...",
+}
 
 var survival: Node
 var layer: CanvasLayer
 var root: Control
+var stage: Control
 var title_l: Label
 var prog_l: Label
 var hint_l: Label
 var fb_l: Label
-var area: Control
 var cancel_btn: Button
+var accept_btn: Button
 
 # Progreso de cocina (se guarda)
 var xp: float = 0.0
@@ -32,28 +54,16 @@ var step := {}
 var mode := 0          # 0 jugando · 1 pausa entre pasos · 2 resultado
 var pause := 0.0
 
-# Estado del paso en curso
-var k := ""
-var s_t := 0.0
-var s_limit := 0.0
-var s_n := 0
-var s_round := 0
-var zc := 0.5
-var zw := 0.2
-var m_scores: Array = []
-var v := 0.0
-var inband := 0.0
-var band_lo := 0.0
-var band_hi := 0.0
-var holding := false
-var count := 0
-var expect := 0
-var pen := 0.0
-var seq_next := 1
-var seq_btns: Array = []
-var alt_btns: Array = []
-var bar_zone: ColorRect
-var bar_mark: ColorRect
+
+func _lbl(fs: int, outline: bool = true) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", fs)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_color", Color(1, 1, 1))
+	l.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
+	l.add_theme_constant_override("outline_size", 8)
+	return l
 
 
 func setup(surv: Node) -> void:
@@ -66,50 +76,54 @@ func setup(surv: Node) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.visible = false
 	layer.add_child(root)
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(dim)
-	var panel := PanelContainer.new()
-	if survival.get("invui") != null:
-		panel.theme = survival.invui.theme
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -330
-	panel.offset_right = 330
-	panel.offset_top = -250
-	panel.offset_bottom = 250
-	root.add_child(panel)
+	stage = Stage.new()
+	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	stage.finished.connect(_on_stage_done)
+	root.add_child(stage)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
-	panel.add_child(vb)
-	title_l = Label.new()
-	title_l.add_theme_font_size_override("font_size", 28)
-	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	vb.offset_top = 10
+	vb.offset_left = 150
+	vb.offset_right = -150
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 2)
+	root.add_child(vb)
+	title_l = _lbl(30)
 	vb.add_child(title_l)
-	prog_l = Label.new()
-	prog_l.add_theme_font_size_override("font_size", 18)
-	prog_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prog_l = _lbl(20)
 	vb.add_child(prog_l)
-	hint_l = Label.new()
-	hint_l.add_theme_font_size_override("font_size", 19)
-	hint_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_l = _lbl(20)
 	hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_l.custom_minimum_size = Vector2(620, 0)
 	vb.add_child(hint_l)
-	area = Control.new()
-	area.custom_minimum_size = Vector2(620, 210)
-	vb.add_child(area)
-	fb_l = Label.new()
-	fb_l.add_theme_font_size_override("font_size", 26)
-	fb_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fb_l.custom_minimum_size = Vector2(0, 36)
-	vb.add_child(fb_l)
+	fb_l = _lbl(26)
+	fb_l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	fb_l.offset_top = -120
+	fb_l.offset_bottom = -70
+	root.add_child(fb_l)
 	cancel_btn = Button.new()
-	cancel_btn.text = "Cancelar receta"
+	cancel_btn.text = "Cancelar"
 	cancel_btn.focus_mode = Control.FOCUS_NONE
-	cancel_btn.add_theme_font_size_override("font_size", 18)
+	cancel_btn.add_theme_font_size_override("font_size", 20)
+	cancel_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	cancel_btn.offset_left = -140
+	cancel_btn.offset_right = -12
+	cancel_btn.offset_top = 12
+	cancel_btn.offset_bottom = 60
 	cancel_btn.pressed.connect(_cancel)
-	vb.add_child(cancel_btn)
+	root.add_child(cancel_btn)
+	accept_btn = Button.new()
+	accept_btn.text = "Aceptar"
+	accept_btn.focus_mode = Control.FOCUS_NONE
+	accept_btn.add_theme_font_size_override("font_size", 28)
+	accept_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	accept_btn.offset_left = -110
+	accept_btn.offset_right = 110
+	accept_btn.offset_top = -80
+	accept_btn.offset_bottom = -16
+	accept_btn.visible = false
+	accept_btn.pressed.connect(_accept)
+	root.add_child(accept_btn)
 
 
 func level() -> int:
@@ -152,274 +166,42 @@ func start(r: Dictionary, kind: String) -> void:
 	survival.station_panel.visible = false
 	root.visible = true
 	cancel_btn.visible = true
+	accept_btn.visible = false
 	title_l.text = survival._iname(str(r["id"]))
 	_show_step()
 
 
-func _clear_area() -> void:
-	for c in area.get_children():
-		c.queue_free()
-	seq_btns.clear()
-	alt_btns.clear()
-	bar_zone = null
-	bar_mark = null
-
-
-func _btn(text: String, pos: Vector2, sz: Vector2, fs: int = 24) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.position = pos
-	b.size = sz
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", fs)
-	area.add_child(b)
-	return b
-
-
-func _make_bar(y: float) -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.2, 0.17, 0.14)
-	bg.position = Vector2(30, y)
-	bg.size = Vector2(BAR_W, BAR_H)
-	area.add_child(bg)
-	bar_zone = ColorRect.new()
-	bar_zone.color = Color(0.3, 0.75, 0.35, 0.92)
-	bg.add_child(bar_zone)
-	bar_mark = ColorRect.new()
-	bar_mark.color = Color(1, 1, 1)
-	bar_mark.size = Vector2(10, BAR_H + 10)
-	bg.add_child(bar_mark)
-	_set_zone(zc, zw)
-	_set_mark(0.0)
-
-
-func _set_zone(c: float, w: float) -> void:
-	if bar_zone == null:
-		return
-	bar_zone.position = Vector2((c - w * 0.5) * BAR_W, 0)
-	bar_zone.size = Vector2(w * BAR_W, BAR_H)
-
-
-func _set_mark(m: float) -> void:
-	if bar_mark == null:
-		return
-	bar_mark.position = Vector2(clampf(m, 0.0, 1.0) * BAR_W - 5.0, -5.0)
-
-
 func _show_step() -> void:
 	mode = 0
-	_clear_area()
 	fb_l.text = ""
 	var names: Array = recipe["steps"]
 	var sid: String = str(names[idx])
 	step = Kitchen.STEPS[sid]
-	k = str(step["kind"])
-	s_t = 0.0
-	s_round = 0
-	m_scores = []
-	holding = false
-	count = 0
-	pen = 0.0
-	inband = 0.0
+	var spec: Array = KINDS.get(sid, ["done", 0, 6.0])
 	prog_l.text = "Paso %d de %d — %s" % [idx + 1, names.size(), str(step["title"])]
-	hint_l.text = str(step["hint"])
-	var mult := _mult()
-	match k:
-		"marcador":
-			s_n = int(step["n"])
-			_new_zone(float(step["zone"]) * mult)
-			_make_bar(30)
-			var b := _btn(str(step["btn"]), Vector2(200, 110), Vector2(220, 84), 28)
-			b.button_down.connect(_on_mark)
-		"medidor":
-			var lo: float = float(step["lo"])
-			var hi: float = float(step["hi"])
-			var c: float = (lo + hi) * 0.5
-			var h: float = (hi - lo) * 0.5 * mult
-			band_lo = c - h
-			band_hi = c + h
-			zc = c
-			zw = h * 2.0
-			s_limit = float(step["dur"])
-			if str(step["mode"]) == "hold":
-				v = 0.15
-			else:
-				v = c
-			_make_bar(30)
-			var b2 := _btn(str(step["btn"]), Vector2(200, 110), Vector2(220, 84), 28)
-			if str(step["mode"]) == "hold":
-				b2.button_down.connect(func(): holding = true)
-				b2.button_up.connect(func(): holding = false)
-			else:
-				b2.button_down.connect(_on_beat)
-		"toques":
-			s_n = int(step["n"])
-			s_limit = float(step["time"]) * mult
-			var b3 := _btn(str(step["btn"]), Vector2(190, 60), Vector2(240, 110), 30)
-			b3.button_down.connect(_on_rub)
-		"alterna":
-			s_n = int(step["n"])
-			s_limit = float(step["time"]) * mult
-			expect = 0
-			var bl := _btn("<", Vector2(70, 50), Vector2(210, 110), 44)
-			var br := _btn(">", Vector2(340, 50), Vector2(210, 110), 44)
-			bl.button_down.connect(_on_alt.bind(0))
-			br.button_down.connect(_on_alt.bind(1))
-			alt_btns = [bl, br]
-			_update_alt()
-		"secuencia":
-			s_n = int(step["n"]) + level()
-			s_limit = float(step["time"]) * mult + float(level())
-			seq_next = 1
-			_build_seq()
-	_update_progress()
-
-
-func _new_zone(width: float) -> void:
-	zw = width
-	zc = randf_range(width * 0.5 + 0.06, 1.0 - width * 0.5 - 0.06)
-	_set_zone(zc, zw)
-
-
-func _spd() -> float:
-	return float(step["speed"]) * (1.0 + 0.12 * float(s_round))
-
-
-func _update_progress() -> void:
-	match k:
-		"toques", "alterna":
-			prog_l.text = prog_l.text.get_slice("  ·", 0) + "  ·  %d/%d  ·  %.0f s" % [count, s_n, maxf(0.0, s_limit - s_t)]
-		"medidor":
-			prog_l.text = prog_l.text.get_slice("  ·", 0) + "  ·  %.0f s" % maxf(0.0, s_limit - s_t)
-		"secuencia":
-			prog_l.text = prog_l.text.get_slice("  ·", 0) + "  ·  %.0f s" % maxf(0.0, s_limit - s_t)
-		"marcador":
-			prog_l.text = prog_l.text.get_slice("  ·", 0) + "  ·  %d/%d" % [s_round, s_n]
+	hint_l.text = str(HINTS.get(sid, step["hint"]))
+	var ings: Array = []
+	for key in recipe["need"].keys():
+		ings.append(str(key))
+	var tm: float = float(spec[2])
+	if str(spec[0]) == "heat":
+		tm = float(step["dur"])
+	stage.begin(str(spec[0]), ings, station, _mult(), level(), int(spec[1]), tm)
+	if str(spec[0]) == "heat":
+		stage.set_band(float(step["lo"]), float(step["hi"]), float(step["raise"]), float(step["fall"]))
 
 
 func _process(delta: float) -> void:
 	if not running:
 		return
-	if mode == 1:
+	if mode == 0:
+		if stage.status != "":
+			var base := prog_l.text.get_slice("  ·", 0)
+			prog_l.text = base + "  ·  " + stage.status
+	elif mode == 1:
 		pause -= delta
 		if pause <= 0.0:
 			_advance()
-		return
-	if mode != 0:
-		return
-	s_t += delta
-	match k:
-		"marcador":
-			_set_mark(pingpong(s_t * _spd(), 1.0))
-		"medidor":
-			if str(step["mode"]) == "hold":
-				if holding:
-					v += float(step["raise"]) * delta
-				else:
-					v -= float(step["fall"]) * delta
-			else:
-				v -= float(step["fall"]) * delta
-			v = clampf(v, 0.0, 1.0)
-			if v >= band_lo and v <= band_hi:
-				inband += delta
-			_set_mark(v)
-			if s_t >= s_limit:
-				_end_step(inband / s_limit)
-		"toques", "alterna":
-			if s_t >= s_limit:
-				_end_step(float(count) / float(s_n))
-		"secuencia":
-			if s_t >= s_limit:
-				_end_step(maxf(0.0, float(seq_next - 1) / float(s_n) - pen))
-	_update_progress()
-
-
-# ───────────────────────── mecánicas ─────────────────────────
-
-func _on_mark() -> void:
-	if mode != 0:
-		return
-	var m: float = pingpong(s_t * _spd(), 1.0)
-	var d: float = absf(m - zc)
-	var half: float = zw * 0.5
-	var sc: float = 1.0
-	if d > half:
-		sc = clampf(1.0 - (d - half) / (zw * 1.5), 0.0, 1.0) * 0.6
-	else:
-		sc = 1.0 - 0.15 * d / half
-	m_scores.append(sc)
-	fb_l.text = _rating(sc)
-	s_round += 1
-	if s_round >= s_n:
-		var tot := 0.0
-		for x in m_scores:
-			tot += float(x)
-		_end_step(tot / float(m_scores.size()))
-	else:
-		_new_zone(float(step["zone"]) * _mult())
-
-
-func _on_beat() -> void:
-	if mode == 0:
-		v += float(step["tap"])
-
-
-func _on_rub() -> void:
-	if mode != 0:
-		return
-	count += 1
-	if count >= s_n:
-		_end_step(1.0)
-
-
-func _on_alt(side: int) -> void:
-	if mode != 0 or side != expect:
-		return
-	count += 1
-	expect = 1 - expect
-	_update_alt()
-	if count >= s_n:
-		_end_step(1.0)
-
-
-func _update_alt() -> void:
-	for i in range(alt_btns.size()):
-		var b: Button = alt_btns[i]
-		b.modulate = Color(1, 1, 0.5) if i == expect else Color(0.7, 0.7, 0.7)
-
-
-func _build_seq() -> void:
-	var pts: Array = []
-	var tries := 0
-	while pts.size() < s_n and tries < 400:
-		tries += 1
-		var p := Vector2(randf_range(20.0, 540.0), randf_range(5.0, 135.0))
-		var ok := true
-		for q in pts:
-			if p.distance_to(q) < 84.0:
-				ok = false
-				break
-		if ok:
-			pts.append(p)
-	for i in range(pts.size()):
-		var b := _btn(str(i + 1), pts[i], Vector2(70, 70), 30)
-		b.button_down.connect(_on_seq.bind(i + 1, b))
-		seq_btns.append(b)
-	s_n = pts.size()
-
-
-func _on_seq(n: int, b: Button) -> void:
-	if mode != 0:
-		return
-	if n == seq_next:
-		seq_next += 1
-		b.disabled = true
-		b.modulate = Color(0.4, 1, 0.4)
-		if seq_next > s_n:
-			_end_step(maxf(0.0, 1.0 - pen))
-	else:
-		pen += 0.15
-		fb_l.text = "¡Orden equivocado!"
 
 
 func _rating(sc: float) -> String:
@@ -432,15 +214,14 @@ func _rating(sc: float) -> String:
 	return "Mal"
 
 
-func _end_step(score: float) -> void:
+func _on_stage_done(score: float) -> void:
 	if mode != 0:
 		return
 	var sc: float = clampf(score, 0.0, 1.0)
 	scores.append(sc)
 	fb_l.text = "%s  (%d%%)" % [_rating(sc), int(round(sc * 100.0))]
-	holding = false
 	mode = 1
-	pause = 1.0
+	pause = 1.1
 
 
 func _advance() -> void:
@@ -456,7 +237,6 @@ func _advance() -> void:
 
 func _finish() -> void:
 	mode = 2
-	_clear_area()
 	cancel_btn.visible = false
 	var tot := 0.0
 	for x in scores:
@@ -501,8 +281,8 @@ func _finish() -> void:
 	else:
 		extra = level_name() + " (máximo)"
 	fb_l.text = extra
-	var b := _btn("Aceptar", Vector2(200, 70), Vector2(220, 84), 28)
-	b.pressed.connect(_accept)
+	accept_btn.visible = true
+	stage.show_result(out_id, cnt, qi)
 	survival._refresh()
 
 
@@ -520,9 +300,30 @@ func _cancel() -> void:
 func _close() -> void:
 	running = false
 	mode = 0
-	holding = false
 	root.visible = false
-	_clear_area()
+	if survival.station_open:
+		survival.station_panel.visible = true
+		survival._refresh_station()
+	survival._refresh()
+
+
+func _accept() -> void:
+	_close()
+
+
+func _cancel() -> void:
+	if mode == 2:
+		return
+	survival._toast("Cancelaste la receta")
+	_close()
+
+
+func _close() -> void:
+	running = false
+	mode = 0
+	stage.active = false
+	accept_btn.visible = false
+	root.visible = false
 	if survival.station_open:
 		survival.station_panel.visible = true
 		survival._refresh_station()

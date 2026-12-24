@@ -243,8 +243,8 @@ static func _gen(t: int) -> Image:
 	# manchas de mena
 	var blobs: Array = []
 	if t == COAL or t == COPPER or t == DIAMOND or (t >= IRON and t <= MAGIC_CRYSTAL):
-		for i in 7:
-			blobs.append(Vector3(rng.randf_range(4, TILE - 4), rng.randf_range(4, TILE - 4), rng.randf_range(1.8, 3.6)))
+		for i in 9:
+			blobs.append(Vector3(rng.randf_range(4, TILE - 4), rng.randf_range(4, TILE - 4), rng.randf_range(2.4, 4.4)))
 	for y in TILE:
 		for x in TILE:
 			var c := Color.MAGENTA

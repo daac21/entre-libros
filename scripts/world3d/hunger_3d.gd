@@ -1,10 +1,10 @@
 extends Node
 ## Hambre de Juli (0-100). Baja con la actividad; sin comida llega al agotamiento (lenta, nunca mata).
 
-const IDLE := 0.008     # por segundo
-const WALK := 0.035
-const RUN := 0.075
-const JUMP_COST := 0.15
+const IDLE := 0.003     # por segundo
+const WALK := 0.014
+const RUN := 0.03
+const JUMP_COST := 0.06
 const STATES := [[80.0, "Satisfecha"], [60.0, "Bien alimentada"], [40.0, "Hambre"], [20.0, "Mucha hambre"], [1.0, "Hambre crítica"], [0.0, "Agotamiento"]]
 
 var value := 100.0

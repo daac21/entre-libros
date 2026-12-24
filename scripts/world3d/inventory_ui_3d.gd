@@ -205,6 +205,10 @@ func _shape_of(id: String) -> String:
 		return GearDB.shape(id)
 	if id == "flecha":
 		return "arrow"
+	if Slot.TILES.has(id):
+		return "tblock"
+	if id in Slot.INGOTS:
+		return "ingot"
 	if s.tools.has(id):
 		return "tool"
 	var t: String = ItemDB.tab_of(id)

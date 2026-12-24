@@ -36,7 +36,7 @@ var fov_bonus := 0.0
 
 func set_fov_bonus(v: float) -> void:
 	fov_bonus = v
-	_cam.fov = (72.0 if first_person else 64.0) + v
+	_cam.fov = (84.0 if first_person else 64.0) + v
 
 
 func look(rel: Vector2) -> void:
@@ -56,7 +56,7 @@ func set_first_person(v: bool) -> void:
 		_tp_pitch = pitch
 		pitch = 0.0
 		_cam.near = 0.04
-		_cam.fov = 72.0 + fov_bonus
+		_cam.fov = 84.0 + fov_bonus
 		_arm.spring_length = 0.0
 	else:
 		pitch = clampf(_tp_pitch, -1.0, 0.32)

@@ -35,6 +35,7 @@ func setup(surv: Node, health: Node, hunger: Node) -> void:
 	pp.position = Vector2(16, 12)
 	pp.size = Vector2(84, 84)
 	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pp.visible = false          # sin cuadro de Juli
 	hud.add_child(pp)
 	var nm := Label.new()
 	nm.text = "Juli"
@@ -44,14 +45,15 @@ func setup(surv: Node, health: Node, hunger: Node) -> void:
 	nm.add_theme_color_override("font_outline_color", Color(0.2, 0.32, 0.2))
 	nm.add_theme_constant_override("outline_size", 8)
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nm.visible = false
 	hud.add_child(nm)
 	if health != null and health.get("bar") != null:
-		health.bar.position = Vector2(110, 42)
+		health.bar.position = Vector2(16, 12)
 	if hunger != null and hunger.get("bar") != null:
-		hunger.bar.position = Vector2(110, 98)
+		hunger.bar.position = Vector2(16, 56)
 		hunger.bar.size = Vector2(200, 16)
 		hunger.bar.custom_minimum_size = Vector2(200, 16)
-		hunger.label.position = Vector2(320, 92)
+		hunger.label.position = Vector2(226, 50)
 		hunger.label.add_theme_font_size_override("font_size", 18)
 	# caja de objetivo (arriba a la derecha, debajo de los botones)
 	var box := PanelContainer.new()
@@ -96,6 +98,7 @@ func setup(surv: Node, health: Node, hunger: Node) -> void:
 	col.add_child(_lbl)
 	row.add_child(col)
 	box.add_child(row)
+	box.visible = false         # el objetivo sigue calculándose, pero no se muestra
 	hud.add_child(box)
 	_update(true)
 

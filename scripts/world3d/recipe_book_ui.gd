@@ -21,11 +21,13 @@ var cat := ""
 var sel_id := ""
 var frame: PanelContainer
 var title_lbl: Label
-var cats_box: VBoxContainer
-var list_box: VBoxContainer
+var cats_box: HBoxContainer
+var list_box: HFlowContainer
 var detail_box: VBoxContainer
 var _icon_big: Control
 
+
+const Slot := preload("res://scripts/world3d/inv_slot.gd")
 
 func setup(surv: Node) -> void:
 	s = surv
@@ -33,11 +35,15 @@ func setup(surv: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	frame = PanelContainer.new()
-	frame.set_anchors_preset(Control.PRESET_CENTER)
-	frame.offset_left = -400
-	frame.offset_right = 400
-	frame.offset_top = -255
-	frame.offset_bottom = 255
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.anchor_left = 0.03
+	frame.anchor_right = 0.97
+	frame.anchor_top = 0.04
+	frame.anchor_bottom = 0.96
+	frame.offset_left = 0
+	frame.offset_right = 0
+	frame.offset_top = 0
+	frame.offset_bottom = 0
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	frame.add_theme_stylebox_override("panel", _box(CREAM, WOOD_D, 6, 26))
 	add_child(frame)
@@ -47,36 +53,43 @@ func setup(surv: Node) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	title_lbl = Label.new()
-	title_lbl.add_theme_font_size_override("font_size", 26)
+	title_lbl.add_theme_font_size_override("font_size", 24)
 	title_lbl.add_theme_color_override("font_color", INK)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.clip_text = true
 	head.add_child(title_lbl)
 	var x := _button("Cerrar", ROSE, ROSE_D, 20)
 	x.pressed.connect(close)
 	head.add_child(x)
 	root.add_child(head)
+	cats_box = HBoxContainer.new()
+	cats_box.add_theme_constant_override("separation", 8)
+	root.add_child(cats_box)
 	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
-	cats_box = VBoxContainer.new()
-	cats_box.add_theme_constant_override("separation", 8)
-	cats_box.custom_minimum_size = Vector2(150, 0)
-	body.add_child(cats_box)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(290, 0)
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_stretch_ratio = 1.5
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list_box = VBoxContainer.new()
-	list_box.add_theme_constant_override("separation", 8)
+	list_box = HFlowContainer.new()
+	list_box.add_theme_constant_override("h_separation", 10)
+	list_box.add_theme_constant_override("v_separation", 10)
 	list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list_box)
 	body.add_child(sc)
 	var dp := PanelContainer.new()
 	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dp.size_flags_stretch_ratio = 1.0
 	dp.add_theme_stylebox_override("panel", _box(Color(1.0, 0.99, 0.96), WOOD, 4, 20))
+	var dsc := ScrollContainer.new()
+	dsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	detail_box = VBoxContainer.new()
 	detail_box.add_theme_constant_override("separation", 10)
-	dp.add_child(detail_box)
+	detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dsc.add_child(detail_box)
+	dp.add_child(dsc)
 	body.add_child(dp)
 
 
@@ -131,7 +144,8 @@ func refresh() -> void:
 		if not has_cat.has(c):
 			continue
 		var b := _button(c, SAGE if c == cat else CREAM, SAGE_D if c == cat else WOOD, 19)
-		b.custom_minimum_size = Vector2(0, 52)
+		b.custom_minimum_size = Vector2(0, 48)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_pick_cat.bind(c))
 		cats_box.add_child(b)
 	for ch in list_box.get_children():
@@ -168,14 +182,15 @@ func _row(r: Dictionary) -> Control:
 	var fill := CREAM
 	var edge := WOOD
 	var tcol := SOFT
-	var txt := "Disponible"
+	var txt := ""
 	match st:
 		"ok":
 			fill = Color(0.89, 0.94, 0.87)
 			edge = SAGE_D
 			tcol = Color(0.18, 0.35, 0.17)
+			txt = "Lista"
 		"missing":
-			txt = "Faltan materiales"
+			txt = "Faltan"
 			tcol = Color(0.55, 0.29, 0.17)
 		"owned":
 			txt = "Ya la tienes"
@@ -185,45 +200,47 @@ func _row(r: Dictionary) -> Control:
 			txt = "Bloqueada"
 			fill = Color(0.94, 0.91, 0.85)
 		"full":
-			txt = "Sin espacio en la barra"
+			txt = "Sin espacio"
 			fill = Color(0.98, 0.88, 0.9)
 			edge = ROSE_D
 			tcol = Color(0.55, 0.18, 0.3)
-	if id == sel_id:
+	var sel := id == sel_id
+	if sel:
 		edge = INK
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.custom_minimum_size = Vector2(0, 64)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(112, 124)
 	for sn in ["normal", "hover", "pressed", "focus", "disabled"]:
-		btn.add_theme_stylebox_override(sn, _box(fill, edge, 4, 16))
+		btn.add_theme_stylebox_override(sn, _box(fill, edge, 6 if sel else 3, 16))
 	btn.pressed.connect(_pick.bind(id))
-	var h := HBoxContainer.new()
-	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 8
-	h.offset_top = 6
-	h.offset_right = -8
-	h.offset_bottom = -6
-	h.add_theme_constant_override("separation", 10)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(_icon(id, 44, st == "locked"))
 	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 4
+	v.offset_top = 6
+	v.offset_right = -4
+	v.offset_bottom = -4
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := _icon(id, 64, st == "locked")
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
 	var n := Label.new()
 	n.text = "???" if st == "locked" else s._iname(id)
-	n.add_theme_font_size_override("font_size", 19)
+	n.add_theme_font_size_override("font_size", 15)
 	n.add_theme_color_override("font_color", INK)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(n)
 	var t := Label.new()
 	t.text = txt
-	t.add_theme_font_size_override("font_size", 15)
+	t.add_theme_font_size_override("font_size", 13)
 	t.add_theme_color_override("font_color", tcol)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(n)
 	v.add_child(t)
-	h.add_child(v)
-	btn.add_child(h)
+	btn.add_child(v)
 	return btn
 
 
@@ -241,7 +258,7 @@ func _fill_detail() -> void:
 	var st := _state(r)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
-	_icon_big = _icon(id, 84, st == "locked")
+	_icon_big = _icon(id, 96, st == "locked")
 	top.add_child(_icon_big)
 	var tv := VBoxContainer.new()
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -275,7 +292,7 @@ func _fill_detail() -> void:
 		card.add_theme_stylebox_override("panel", _box(Color(0.89, 0.94, 0.87) if enough else Color(0.98, 0.88, 0.9), SAGE_D if enough else ROSE_D, 3, 14))
 		var cv := VBoxContainer.new()
 		cv.alignment = BoxContainer.ALIGNMENT_CENTER
-		var ic := _icon(k, 34, false)
+		var ic := _icon(k, 48, false)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cv.add_child(ic)
 		var cn := Label.new()
@@ -291,7 +308,7 @@ func _fill_detail() -> void:
 		cc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cv.add_child(cc)
 		card.add_child(cv)
-		card.custom_minimum_size = Vector2(92, 0)
+		card.custom_minimum_size = Vector2(100, 0)
 		fl.add_child(card)
 	detail_box.add_child(fl)
 	if r.has("req_type"):
@@ -334,21 +351,14 @@ func _make(id: String) -> void:
 
 
 func _icon(id: String, px: int, locked: bool) -> Control:
-	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(px, px)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col: Color = Color(0.8, 0.78, 0.72) if locked else s.invui._color_of(id)
-	var sb := _box(col.lightened(0.25), col.darkened(0.2), maxi(2, px / 14), px / 4)
-	p.add_theme_stylebox_override("panel", sb)
-	if px >= 60 and not locked:
-		var l := Label.new()
-		l.text = s._iname(id).substr(0, 2).to_upper()
-		l.add_theme_font_size_override("font_size", px / 3)
-		l.add_theme_color_override("font_color", col.darkened(0.45))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		p.add_child(l)
-	return p
+	var w := Slot.new()
+	w.custom_minimum_size = Vector2(px, px)
+	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if locked:
+		w.set_item(id, 0, "block", Color(0.72, 0.7, 0.66))
+	else:
+		w.set_item(id, 0, s.invui._shape_of(id), s.invui._color_of(id))
+	return w
 
 
 func _box(fill: Color, edge: Color, bw: int, rad: int) -> StyleBoxFlat:

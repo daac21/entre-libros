@@ -344,7 +344,7 @@ func _gen_flowers(key: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (key.x * 19349663) ^ (key.y * 83492791) ^ 9393
 	generating = true
-	for n in 12:
+	for n in 6:
 		var wx := key.x * CHs + rng.randi_range(0, CHs - 1) - 42
 		var wz := key.y * CHs + rng.randi_range(0, CHs - 1) - 42
 		var kind := rng.randi_range(0, 3)
@@ -352,7 +352,7 @@ func _gen_flowers(key: Vector2i) -> void:
 		var m := maxi(absi(wx), absi(wz))
 		var d := Vector2(wx, wz).length()
 		if m < 46:
-			if d < 13.0 or m > 28:
+			if d < 20.0 or m > 28:
 				continue
 			if CabinBuilder.lake_dist(float(wx), float(wz)) < 1.6:
 				continue
@@ -1216,14 +1216,14 @@ func _gen_plants(key: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (key.x * 60013) ^ (key.y * 33911) ^ 4242
 	generating = true
-	for n in 20:
+	for n in 10:
 		var wx := key.x * CHs + rng.randi_range(0, CHs - 1) - 42
 		var wz := key.y * CHs + rng.randi_range(0, CHs - 1) - 42
 		var roll := rng.randf()
 		var m := maxi(absi(wx), absi(wz))
 		var sp := -1
 		if m < 46:
-			if Vector2(wx, wz).length() < 13.0 or m > 28:
+			if Vector2(wx, wz).length() < 20.0 or m > 28:
 				continue
 			if CabinBuilder.lake_dist(float(wx), float(wz)) < 1.6:
 				continue
