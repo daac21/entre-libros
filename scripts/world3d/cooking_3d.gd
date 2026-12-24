@@ -300,27 +300,6 @@ func _cancel() -> void:
 func _close() -> void:
 	running = false
 	mode = 0
-	root.visible = false
-	if survival.station_open:
-		survival.station_panel.visible = true
-		survival._refresh_station()
-	survival._refresh()
-
-
-func _accept() -> void:
-	_close()
-
-
-func _cancel() -> void:
-	if mode == 2:
-		return
-	survival._toast("Cancelaste la receta")
-	_close()
-
-
-func _close() -> void:
-	running = false
-	mode = 0
 	stage.active = false
 	accept_btn.visible = false
 	root.visible = false
