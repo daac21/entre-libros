@@ -144,3 +144,11 @@ autoload/(world_manager, input_setup).gd · scripts/core/main_menu.gd · scenes/
 - Juli se voltea hacia el objeto que examina
 - Reemplazados: scripts/world3d/(cabin_level, candy_3d, companion_3d, player_3d).gd · PROJECT_MASTER_HISTORY.md · PROJECT_STATUS.md
 - Pendiente: probar en teléfono real y Godot 4.8; música/sonido; modelo 3D de Ángela; más objetos, animaciones y zonas
+
+
+## Introducción dedicada a Juli (2026-12-25)
+- `scenes/menus/intro.tscn` + `scripts/core/intro_dedication.gd` es ahora la escena principal.
+- Biblioteca mágica 3D (estanterías, libros flotantes, ventanales, flores, animales, mariposas, partículas), título, 6 páginas de dedicatoria con ilustración propia, indicador de progreso, Saltar, pantalla final «Esta historia está hecha para ti, Juli.», CONTINUAR con transición (libro se ilumina y se abre, cámara entra, fundido) al juego 2D.
+- CONTINUAR carga la partida guardada si existe; si no, empieza una nueva. Accesos secundarios en la pantalla final: «Continuar partida» y «Menú y herramientas» (menú principal anterior intacto).
+- Música instrumental generada por código en un hilo. Sin probar en Godot.
+- Rescate de Candy: final cinematográfico (nave, figura misteriosa, Daac), saltos más fáciles, limpieza del recorrido.

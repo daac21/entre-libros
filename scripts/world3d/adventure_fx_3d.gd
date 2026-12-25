@@ -76,6 +76,11 @@ func _active() -> bool:
 func _process(delta: float) -> void:
 	if s == null or s.player == null or s.terrain == null:
 		return
+	if int(story.state) == int(story.RESCUED):
+		# misión terminada: se retira todo lo temporal del recorrido (plataformas, lava, antorchas, esqueletos...)
+		if built:
+			_cleanup()
+		return
 	if not _active():
 		if visible:
 			visible = false
@@ -97,6 +102,24 @@ func _process(delta: float) -> void:
 	_ash(p)
 	_checkpoints(delta, p)
 	_skeletons(delta, p)
+
+
+func _cleanup() -> void:
+	built = false
+	visible = false
+	for ch in get_children():
+		ch.queue_free()
+	torches.clear()
+	lights.clear()
+	streams.clear()
+	checks.clear()
+	groups.clear()
+	ash = null
+	cp_idx = -1
+	_cwait = false
+	_reset_player()
+	if s.weather != null:
+		s.weather.mist = 0.0
 
 
 func _reset_world() -> void:
@@ -584,4 +607,4 @@ func _finale(p: Vector3) -> void:
 		for k in groups[gi]["kids"]:
 			if is_instance_valid(k):
 				return
-	story.complete_rescue()
+	story.play_farewell(Vector3(dest.x, _gy(dest.x, dest.y), dest.y))

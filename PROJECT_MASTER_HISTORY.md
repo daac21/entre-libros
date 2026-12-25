@@ -96,6 +96,14 @@ Objetivo: acercar el 3D a la imagen de referencia (luz cálida, HUD, cabaña con
 - 2026-12-20: Fabricación Parte 3 (recetas por descubrir con `RecipeDB.DISCOVER`, flecha con pluma, camino con grava, congelador +4 hielo, receta de arena desde grava) y ZIP completo del proyecto entregado, pendiente de prueba. Objetos NUEVO (maceta, cama...) NO hechos: requieren bloques/modelos nuevos.
 - 2026-12-20: Correcciones tras prueba en iPad: halos apagados (cuadrados amarillos), viñeta y saturación reducidas, plantas luminosas sin recuadro negro, hojas/arbustos/rocas sólidos, toque con punto exacto también en 1ª persona, joystick solo abajo-izquierda, rescate si Juli queda dentro de un bloque. Pendiente: decidir cómo hacer la cabaña con bloques.
 - 2026-12-20: Cabaña de bloques (`cabin_blocks.gd`, `CabinBuilder.BLOCK_CABIN`): la cabaña antigua deja de dibujarse y se levanta con bloques del juego (rompibles, guardados como cambios); puerta de bloque, ventanas de vidrio, techo escalonado, antorchas y cofre. Mesa inicial también en base. Pendiente de prueba; el interior decorativo antiguo sigue sin ser de bloques.
+- 2026-12-21: Aventura de Candy, entrega 3 (`story_3d.gd`): secuestro: los soldados la rodean, Candy tiembla/salta/gimotea (sonido procedural), el capitán la carga, la nave se coloca sobre ellos, haz de luz los sube, despega y se pierde en el cielo. Estado CANDY_TAKEN con archivo propio `user://entre_paginas_story.json` (funciona también dentro de PROBAR JUEGO); Candy queda oculta y desactivada pero sin borrar sus datos. Botón 'Reiniciar aventura' (solo en pruebas) la devuelve. Sin probar.
+- 2026-12-21: Aventura de Candy, entrega 2 (`enemy_3d.gd` nuevo, `story_3d.gd`): 4 soldados de cubos (espadas, lanza, capitán con capa) bajan por la compuerta, corren hacia Candy y la rodean apuntando; animaciones caminar/correr/atacar/apuntar, colisión real (CharacterBody3D capa 4, grupo `enemy3d`). Al final se desvanecen (el secuestro va en la entrega 3). Sin probar.
+- 2026-12-21: Aventura de Candy, entrega 1 (`story_3d.gd`, solo desde PROBAR JUEGO con botón 'Aventura Candy'): estados guardados (no iniciado, en reproducción, Candy secuestrada, cofre, mapa, rescate), casa registrada como punto permanente, cinemática de la llegada de la nave (modelo de cubos, cabina, alas, motores, luces parpadeantes, propulsores con partículas, foco hacia la casa, zumbido procedural, cámara con tweens) y salida. `weather_3d.gd` ganó `cinematic` (oscurece el cielo). Pendiente: enemigos, secuestro, cofre y mapa. Sin probar.
+- 2026-12-21: Estaciones y clima (`weather_3d.gd`): primavera/verano/otoño/invierno (2 días de juego c/u), tinte de terreno (uniforms `season_tint`/`snow` en el shader de `dig_terrain.gd`) y hojas (`Atlas.mat_cut().albedo_color`), lluvia/tormenta/nieve con partículas CPU, relámpagos, luz/cielo/niebla; guardado en `save_3d.gd`; botones Estación/Clima en creativo. Natación (`player_3d.swim`, `liquids_3d.gd`): agua profunda, SALTAR/BAJAR, filtro submarino; lagos (-3.4) y ríos (-3.0) más profundos. Pendiente de prueba.
+- 2026-12-21: Modo creativo (`creative_3d.gd`): vuelo con SALTAR/BAJAR (tecla C en PC), velocidad x1/x2/x4, romper al instante, bloques x64 infinitos, hora, teletransporte (cabaña / subir 30 m), catálogo por categoría; `player_3d.gd` (`flying`), `touch_controls_3d.gd` (botón BAJAR), `survival_3d.gd` (botones Creativo/Bloques). Sin clima (no existe aún). Decisiones del usuario: cruz de 4 botones (no joystick), hojas/arbustos sólidos. Pendiente de prueba.
+- 2026-12-21: Corazones y armadura movidos abajo (`vitals_3d.gd` reubica `health.bar`), XP en barra ancha con nivel dentro; pestaña Equipo con vista previa 3D de Juli (SubViewport propio, se gira arrastrando, se actualiza al ponerse/quitar, botón Quitar todo) en `survival_3d.gd`. Pendiente de prueba.
+- 2026-12-21: HUD: `vitals_3d.gd` (barra de experiencia + nivel, 10 muslos de hambre dibujados por código), XP en `survival_3d.gd` (`add_xp`, minar/fabricar/descubrir) guardada en `save_3d.gd`, botón casita (`_go_home`), flechas del D-pad dibujadas (la fuente no tenía ▲▼◀▶). Pendiente de prueba.
+- 2026-12-21: Correcciones: bardas con colisión (`cabin_builder.gd`), camino de piedra = bloques PATH reales (`cabin_blocks.gd`), fantasma con contorno brillante, colocación en la arista (`_bridge`), paneles de cocina/cofre centrados y ajustados (`_fit_panel`), fix `river()` en `world_gen.gd`. Pendiente de prueba.
 - 2026-12-21: Etapa 8: botón PROBAR JUEGO (`test_mode_3d.gd`): lee todos los ids de ItemDB/GearDB (sin lista manual), cofres por categoría (27 ids x 64) delante del jugador con etiqueta, equipo completo directo a Equipo, todas las recetas desbloqueadas; estado real guardado al entrar y restaurado al salir; `save_3d.gd` no guarda en modo pruebas. Etapas 6 y 7 (inventario/hotbar, fabricación, cocina, cofres) ya existían. Pendiente de prueba.
 - 2026-12-21: Etapa 5: colocación por caras (normal del rayo, `place`) ya existía; añadido cubo fantasma vivo en 1ª persona (`_live_ghost`, verde/rojo) y USAR coloca sobre él (`survival_3d.gd`). Pendiente de prueba.
 - 2026-12-21: Etapa 4: minado en 1ª persona: resaltado del bloque apuntado siempre visible, anillo de progreso (0/25/50/75/100 %) junto a la mira, grietas progresivas en la cara apuntada, normal de cara (`face`) en la puntería (`survival_3d.gd`). Tiempos por herramienta ya existían (`HP`/`POWER`). Pendiente de prueba.
@@ -882,3 +890,125 @@ A partir de ahí construiremos el resto del universo de ENTRE LIBROS.
 
 No buscamos hacer una demostración visual. Estamos construyendo las bases de un videojuego que podamos ampliar durante mucho tiempo.
 ```
+
+## Aventura Candy - Entrega 4 (cofre + mapa)
+- story_3d.gd: tras el despegue, pausa 2 s, aparece cofre cerca de la casa (celda guardada en entre_paginas_story.json) con "mapa"; estado CHEST_READY; el cofre se recrea si falta; MAP_GOT al tener el mapa; RESCUE al abrirlo.
+- map_3d.gd (nuevo): mapa con casa permanente, flecha de Juli, ruta roja hacia el noreste, brujula, zoom y centro Casa/Juli.
+- item_db.gd: item "mapa". survival_3d.gd: boton Mapa (visible con mapa) y usar el item abre el mapa.
+
+## Parte 7 - Cama, silla, estante
+- block_world.gd: ids BED=27, CHAIR=28, SHELF=29 (OCC ampliado, drops, _emit_furniture con rotacion por param).
+- block_atlas.gd: ROWS=16, tiles BLANKET=59, SHELF_FRONT=60.
+- furniture_3d.gd (nuevo): dormir de noche (fundido, hora=amanecer, cura), sentarse (boton Levantarse), estante = cofre.
+- survival_3d/item_db/recipe_db/hands_view: items cama, silla, estante y recetas (mesa de trabajo).
+
+## Parte 8 - Cofre doble, barril, caja transportable
+- Bloques DCHEST=30 (54 espacios), BARREL=31 (18), BOX=32 (9). cap_of() en survival_3d. Tile CRATE=61.
+- Caja: al romperla su contenido viaja en survival.carried_boxes (guardado en save_3d "boxes"); al colocarla recupera el contenido.
+
+## Parte 4 - Biomas + arreglo enemigos
+- enemy_3d: saltan obstáculos, rompen bloques que estorban (breaker=survival) y si siguen atorados suben de un empujón.
+- world_gen: biomas NIEVE (tundra, abetos) y OCEANO (mar profundo >95 m de la isla, arena), dunas en desierto.
+- block_world: PLANT 10 alga, 11/12 coral (item "coral"); _gen_cave_life: musgo/helecho/hongo/planta luminosa en suelos de cuevas.
+- block_atlas: tiles CORAL_PINK=62, CORAL_ORANGE=63.
+- Pendiente: cascadas y cuevas inundadas (dependen del agua con física, Parte 5).
+
+## Parte 5 - Física
+- physics_3d.gd (nuevo): agua por celdas (fuentes, caída, flujo hasta 4 celdas, drenado sin fuente), malla translúcida, cubeta/cubeta_agua, manantiales de montaña (cascadas) y charcos en cuevas; arena y grava (BW.SAND=33, GRAVEL=34) que caen sin apoyo.
+- Guardado: solo fuentes puestas por el jugador ("water" en save_3d). Naturales se regeneran con el terreno.
+
+## Parte 6 - Guardado/optimización + arreglo cinemática
+- story_3d: causa del congelamiento = await de un tween ya terminado (tw_s); ahora se comprueba is_running(). Cámara con rayo anti-oclusión (sube hasta ver el objetivo). Enemigos en modo cinemático (kin) sin física: nunca se atoran.
+- Botón "Distancia" (Auto/Cerca/Media/Lejos) guardado en user://entre_paginas_cfg.json; manual desactiva el ajuste automático.
+- Objetos del suelo se guardan (save_3d "drops", tope 150).
+
+## Cinemática dramática (v2)
+- Barras de cine, luz roja en la nave, cámara que sigue a cada soldado al bajar (contrapicado) con temblor al aterrizar, primer plano de Candy (FOV 42), cámara sigue al capitán al subir por el haz.
+- Perro guardián: si un paso tarda >22 s, _rescue() completa la escena (se va la nave, aparece el cofre).
+
+## Parte 9 + controles
+- grid_craft_3d.gd (nuevo): cuadrícula 2x2 / 3x3 (cerca de mesa), coincidencia exacta con RECIPES, mano secundaria (antorcha=luz), accesorio mochila (+12 espacios, cap_inv()). Guardado en save_3d "extras". Botón "Crafteo" (14,470).
+- Primera persona: botones PICAR/USAR eliminados; tap = usar/colocar/abrir en la "x" del centro, mantener = picar. Mira = "x".
+- Juli más rápida: walk 3.9, run 6.7.
+
+## Aventura Candy - Mejora PARTE 1 (mapa ilustrado + ruta completa)
+- adventure_route.gd (nuevo): ÚNICA fuente de la ruta (10 puntos casa -> Candy), regiones (bosque, falda con niebla, montañas gigantes, lava, acantilados, ciudadela), zonas de lava, acantilados, massif()/massif_height() para las montañas. Las partes 2-5 del mundo 3D deben leer estos mismos datos.
+- map_3d.gd (reescrito): mapa de pergamino con relieve sombreado, montañas ilustradas, bosques, sendero con flechas y antorchas, niebla, lava animada, acantilados, esqueletos, destino con Candy y X pulsante, rosa de vientos, escala, avance y distancias. Vistas: Ruta completa / Casa / Juli.
+
+## Aventura Candy - Mejora PARTE 2 (recorrido 3D y montañas)
+- adventure_route.shape(): modifica la altura en world_gen.mainland: montañas gigantes (hasta ~98 m), camino que asciende hasta 46 m, camino siempre sobre el agua, meseta de la ciudadela en el destino. biome()=MONTANA en el massif; sendero de tierra clara en biome_color; línea de nieve más alta en el massif.
+- horizon_3d.gd (nuevo): malla gruesa del mismo relieve (4 m bajo el terreno) para ver las montañas desde lejos. camera far 1100.
+
+## Aventura Candy – Parte 3 (niebla, antorchas, lava)
+- Nuevo `adventure_fx_3d.gd` (activo desde que tienes el mapa): niebla de montaña progresiva (`weather.mist`), ~60 antorchas alternadas a los lados del camino (t 0.44–0.985; solo 5 luces reales reasignadas a las más cercanas + brasas), 3 cruces de lava (`Route.LAVA_T`) con ciclo de 8 s (4.5 s activa, aviso parpadeante, costra fría), daño por `health.damage` y lentitud, luz y brasas, cascadas de lava en paredes laterales, ceniza.
+- `adventure_route.gd`: `LAVA_T`, `lava_centers()`; `map_3d.gd` dibuja la lava en esas posiciones; `weather_3d.gd`: variable `mist`; `survival_3d.gd`: crea `adv_fx`.
+
+## Aventura Candy – Parte 4 (acantilados, plataformas, checkpoints)
+- `adventure_route.gd`: `CHASM_T` (3 grietas, t .885/.918/.951; `shape()` hunde el terreno 26 m), `CHECK_T` (6 puntos de control).
+- `adventure_fx_3d.gd`: plataformas de piedra con colisión (recta / zigzag / escalones), lava visual en el fondo, pilares con gema que se activan al acercarte, caída (y < checkpoint−9) devuelve al último punto con 2 de daño.
+
+## Aventura Candy – Parte 5 (esqueletos y combate)
+- Nuevo `skeleton_3d.gd` (CharacterBody3D cinemático, capa 4, Interactable "Atacar"): persigue (vista 15 m, correa 16 m), golpea con aviso (daño 2 / capitán 3.5 vía `health.damage`), recibe daño por `hurt()` → compatible con `combat.melee_hit`, flechas y puños (1). Suelta huesos. No entra en grietas (rechaza saltos de altura >1.6 m).
+- `adventure_fx_3d.gd`: `SKEL_GROUPS` (t .50 .57 .66 .725), ciudadela (capitán + 5 guardias en anillo alrededor de Candy); aparecen al acercarse a 75 m. No se guardan: reaparecen al recargar.
+
+## Aventura Candy – Final (rescate)
+- `story_3d.gd`: estado RESCUED=6, `candy_wait_at(pos)` (Candy visible y quieta en la ciudadela al acercarse), `complete_rescue()` (Candy te sigue, cura 20, aviso).
+- `adventure_fx_3d.gd`: al derrotar al capitán y los 5 guardias y estar a <22 m del destino se completa el rescate; al reiniciar la aventura se limpian esqueletos y checkpoints.
+
+## Actualización mayor – ETAPA 1 (colocación de bloques)
+- `survival_3d.gd`: `_resolve` usa la normal ajustada al eje y coloca en la celda vecina de la cara apuntada (voxel y bloque), sin exigir suelo; `_bridge` ya no redirige; sin previsualización (`_show_ghost`/`_live_ghost` anulados, `quick_place`=true, botón "Colocar" oculto) y sin marcador de contorno (`_update_marker`).
+
+## ETAPA 2 (controles y configuración) + caída de objetos
+- `touch_controls_3d.gd`: botón CORRER eliminado; correr = doble toque rápido sobre ▲ (se mantiene mientras sigas presionando; soltar = caminar); `btn_scale` (0.8/1.0/1.25) escala todos los botones.
+- `survival_3d.gd`: botón "Ajustes" (tamaño de botones, velocidad al caminar y al correr, guardado en `entre_paginas_cfg.json`); objetos soltados (`drops`) caen por gravedad si se rompe lo que los sostiene (`_drop_gravity`).
+
+## ETAPA 3 (menú organizado) + barras continuas
+- `survival_3d.gd`: botón "Pausa" abre un menú con 3 secciones (Configuración / Mundo y partida / Pruebas). Los botones antes sueltos en pantalla (Creativo, Bloques, Distancia, Aventura, Reiniciar, Mapa, Crafteo, Candy, Probar juego, Alcance) se reubican dentro del menú (mismo nodo, misma lógica). Configuración con barras continuas: tamaño de botones, velocidad caminar/correr, salto, sensibilidad de cámara, campo de visión; guardado en `entre_paginas_cfg.json`.
+- `camera_rig.gd`: `sens`, `fov_bonus`, `set_fov_bonus()`.
+
+## ETAPA 4 (vista, hambre, HUD limpio) + fix `hud` en `_build_pause_menu`
+- `camera_rig.gd`: FOV primera persona 72→84. `hunger_3d.gd`: consumo ~2.5× más lento. `hud_3d.gd`: sin retrato/nombre/caja de objetivo (objetivos siguen internos); corazones y hambre arriba a la izquierda.
+- `survival_3d.gd`: `_build_pause_menu(hud)` recibe el CanvasLayer (corrige error de parseo).
+
+## ETAPA 5 (terreno despejado, vegetación y fauna)
+- `cabin_level.gd`: ya no se construye la cabaña de bloques (`CabinBlocks`), ni el interior, ni los POI de la cabaña (solo queda el Árbol de páginas).
+- `cabin_builder.gd`: `DECOR=false` (cerca, letrero, farolas, fogata, casita, huerto, leña, porche desactivados), `CLEAR_R=20` (terreno plano y sin vegetación en el radio), menos árboles/pasto/arbustos/rocas/flores/hongos.
+- `block_world.gd`: flores y plantas por chunk reducidas a la mitad y fuera de radio 20. `fauna_3d.gd`: máx. 8 animales, manadas de 1–2, nada en radio 22.
+
+## ETAPA 6 (animales y granjas)
+- `animal_3d.gd`: domesticación (al darles de comer se vuelven `tamed`: su corral = donde los alimentas, no desaparecen, no saltan vallas, rondan ≤4.5 m del corral, se guardan), comida favorita por especie (`_likes`) → celo (`love`) → cría entre dos de la misma especie (`fauna.breed`, bebé que crece en 180 s, enfriamiento 240 s), huevos/lana/leche/trufa/plumas solo de adultos domesticados, al matarlos sueltan carne + cuero/lana/plumas.
+- `fauna_3d.gd`: `breed()`, tope 40 domesticados, guardado con edad/estado, los domesticados lejanos esperan quietos a que cargue el terreno (no caen).
+
+## Etapa 7 — Minijuego de cocina rediseñado
+- Nuevo `kitchen_stage_3d.gd`: escenario dibujado por código a pantalla completa (pared, mesada, tabla, fregadero, estufa con llamas, horno, plato). Actividades: cortar (deslizar), pelar (franjas), lavar (frotar manchas), mezclar/batir (círculos), amasar (aro al ritmo), temperatura (mantener presionado), voltear (aro verde), tiempo/hornear (dorado, tocar SACAR), emplatar (arrastrar en orden). Resultado con plato y estrellas.
+- `cooking_3d.gd` reescrito: misma API (start, level, xp, best, made, export/import) y misma lógica de calidad/XP; UI = escenario + etiquetas superiores + Cancelar/Aceptar.
+- Sin probar en Godot.
+
+## Etapa 8 — Menú de fabricación (libro de recetas) rediseñado
+- `recipe_book_ui.gd`: marco casi a pantalla completa; categorías como pestañas horizontales arriba; recetas como tarjetas con icono en cuadrícula que se acomoda sola (HFlowContainer); panel de detalle a la derecha con vista previa grande, materiales con icono y cantidad tengo/necesito, botón Fabricar.
+- Los iconos reutilizan el dibujo de las casillas del inventario (`inv_slot.gd`), así se ven igual que en la barra.
+- API intacta (`open`, `close`, `refresh`, `_make`). Sin probar en Godot.
+
+## Etapa 9 — Saltos del rescate de Candy más fáciles
+- `adventure_fx_3d.gd` (`_build_cliffs`): losas más largas (3.6→4.6 m) y anchas (4.2→5.0), hueco entre losas 1.9→1.0 m, zigzag 1.6→0.8 m, escalones 0.45→0.3 m. Mismo diseño (recto / zigzag / ascendente), alcanzable caminando.
+- Sin probar en Godot.
+
+## Etapa 10 — Materiales y bloques más reconocibles
+- `inv_slot.gd`: nuevo icono "tblock" = cubo isométrico con las MISMAS texturas del atlas del mundo (tronco, tablón, piedra, tierra, arena, grava, mesa, cofre, aparatos, y menas: carbón, cobre, hierro, oro). Nuevo icono "ingot" (lingotes). Tabla `TILES` objeto -> [mosaico arriba, mosaico lados]; filtro NEAREST.
+- `inventory_ui_3d.gd`: `_shape_of` usa "tblock"/"ingot" (también lo usa el libro de recetas).
+- `block_atlas.gd`: manchas de mena más grandes y numerosas (9 manchas, radio 2.4–4.4) en las texturas de los bloques de mena.
+- Gemas (diamante, esmeralda, cuarzo, cristal) siguen como gema facetada.
+- Sin probar en Godot.
+
+## Fix Etapa 7 — `cooking_3d.gd`: funciones `_accept/_cancel/_close` duplicadas (error de análisis). Quedó una sola copia.
+
+## Partes 1+2 (nuevo encargo) — Saltos y final cinematográfico del rescate
+- `player_3d.gd`: salto más alto (jump_velocity 6.3→7.2), tiempo de coyote 0.12 s, salto memorizado 0.14 s, ayuda en bordes (si choca con un borde bajo de ≤0.6 m en el aire, se impulsa y sube).
+- `story_3d.gd`: nueva cinemática `play_farewell(dest)`: la nave (misma de cubos) baja sobre la ciudadela, figura encapuchada sin rostro sostiene a Candy, diálogo con voz grave procedural («Esta vez ganaste… regresaré, Juli. No te olvides de Daac.»), la nave se eleva, suelta a Candy (cae suave, destellos), se pierde en el cielo, cámara vuelve a Juli, Candy corre y salta de alegría con corazones, `complete_rescue()` y banner «¡Candy ha regresado!». Watchdog de 80 s por si se traba. `has_map()` falso tras RESCUED y el mapa ya no se repone.
+- `adventure_fx_3d.gd`: al llegar a RESCUED se limpia todo lo temporal (`_cleanup`: plataformas, lava, antorchas, checkpoints, esqueletos, ceniza, niebla); `_finale` ahora llama a `play_farewell`.
+- Sin probar en Godot. Pendiente: Partes 3-6 (introducción dedicada).
+
+## Partes 3-6 (nuevo encargo) — Introducción dedicada a Juli
+- Nuevos: `scenes/menus/intro.tscn`, `scripts/core/intro_dedication.gd`. `project.godot`: main_scene = intro.tscn (el menú principal sigue existiendo, accesible desde la pantalla final).
+- Contenido: biblioteca 3D, recorrido de cámara, título + lema, libro mágico abierto, 6 páginas (texto íntegro, ilustraciones dibujadas por código, vuelta de página, puntos de progreso), Saltar, pantalla final con CONTINUAR, transición cinematográfica, música generada (hilo). Continuar partida / Menú y herramientas como accesos secundarios.
+- Sin probar en Godot.

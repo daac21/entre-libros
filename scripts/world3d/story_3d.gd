@@ -52,6 +52,14 @@ var bars: CanvasLayer
 var chest_cell := Vector3i.ZERO
 var chest_set := false
 var map_ui: Node
+var _farewell := false
+var _fw_abort := false
+var _fw_t := 0.0
+var _held := false
+var _fig: Node3D
+var _sub: Label
+var _voice: AudioStreamPlayer
+var _voice_wav: AudioStreamWAV
 
 
 const FILE := "user://entre_paginas_story.json"
@@ -158,8 +166,15 @@ func _process(delta: float) -> void:
 		c.rotation.z = sin(_t * 20.0) * 0.3
 	elif _scared and s.level.get("candy") != null:
 		s.level.candy.rotation.z = sin(_t * 26.0) * 0.12
-	if running and not _rescuing and _t - _mark_t > 22.0:
+	if running and not _rescuing and not _farewell and _t - _mark_t > 22.0:
 		_rescue()
+	if _held and _fig != null and is_instance_valid(_fig) and s.level.get("candy") != null:
+		var hc: Node3D = s.level.candy
+		hc.global_position = _fig.global_transform * Vector3(0.0, 1.55, -0.6)
+		hc.rotation.y = _fig.rotation.y
+		hc.rotation.z = sin(_t * 12.0) * 0.1
+	if _farewell and not _fw_abort and _t - _fw_t > 80.0:
+		_abort_farewell()
 	if cam_follow != null and is_instance_valid(cam_follow):
 		cam_target = cam_follow.global_position + Vector3(0, 1.1, 0)
 	_shake = maxf(0.0, _shake - delta * 0.9)
@@ -741,7 +756,7 @@ func _story_tick() -> void:
 				s.chests[chest_cell] = {"mapa": 1}
 			elif empty and not s.panel_open and int(s.inv.get("mapa", 0)) <= 0:
 				s.chests[chest_cell] = {"mapa": 1}
-	elif state >= MAP_GOT and int(s.inv.get("mapa", 0)) <= 0 and not s.test_mode:
+	elif state >= MAP_GOT and state != RESCUED and int(s.inv.get("mapa", 0)) <= 0 and not s.test_mode:
 		# el mapa nunca se pierde una vez obtenido
 		s.inv["mapa"] = 1
 
@@ -778,7 +793,7 @@ func complete_rescue() -> void:
 
 
 func has_map() -> bool:
-	return state >= MAP_GOT
+	return state >= MAP_GOT and state != RESCUED
 
 
 func open_map() -> void:
@@ -787,3 +802,375 @@ func open_map() -> void:
 	if state == MAP_GOT:
 		_set_state(RESCUE)
 	map_ui.open()
+
+
+# ---------------------------------------------------------------- final cinematográfico del rescate
+func _w(d: float) -> bool:
+	await get_tree().create_timer(d).timeout
+	return not _fw_abort
+
+
+func play_farewell(dest: Vector3) -> void:
+	if running or _farewell or state == RESCUED:
+		return
+	_farewell = true
+	_fw_abort = false
+	_fw_t = _t
+	running = true
+	_do_farewell(dest)
+
+
+func _do_farewell(dest: Vector3) -> void:
+	var candy = s.level.get("candy")
+	s.player.control_enabled = false
+	s.level.touch.hide_controls()
+	s.level._busy = true
+	_prev_cam = get_viewport().get_camera_3d()
+	cam = Camera3D.new()
+	cam.fov = 62.0
+	cam.far = 600.0
+	s.level.add_child(cam)
+	var pp: Vector3 = s.player.global_position
+	cam_pos = pp + Vector3(4, 2.4, 6)
+	cam_target = dest + Vector3(0, 10, 0)
+	cam.global_position = cam_pos
+	cam.make_current()
+	cam_on = true
+	_lift = 0.0
+	_make_bars()
+	_make_subtitle()
+	create_tween().tween_property(s.weather, "cinematic", 0.65, 2.0)
+	if candy != null:
+		candy.process_mode = Node.PROCESS_MODE_INHERIT
+		candy.visible = true
+		candy.set_stay(true)
+		candy.set_physics_process(false)
+	# 1) la nave baja del cielo sobre la ciudadela
+	var hover := dest + Vector3(0, 9.0, 0)
+	_build_ship(hover + Vector3(0, 45, 0))
+	_build_figure()
+	var to_j := Vector3(pp.x - dest.x, 0, pp.z - dest.z)
+	if to_j.length() < 0.1:
+		to_j = Vector3(0, 0, 1)
+	_fig.rotation.y = atan2(-to_j.x, -to_j.z)
+	s.player.model.rotation.y = atan2(to_j.x, to_j.z)
+	if not await _w(0.8):
+		return
+	var tw1 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw1.tween_property(ship, "global_position", hover, 3.2)
+	tw1.tween_property(self, "cam_target", hover + Vector3(0, -2, 0), 3.2)
+	if not await _w(3.3):
+		return
+	# 2) un haz sube a Candy hasta los brazos de la figura
+	if candy != null:
+		var hold: Vector3 = _fig.global_transform * Vector3(0.0, 1.55, -0.6)
+		var tw2 := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw2.tween_property(candy, "global_position", hold, 1.4)
+		_whimper(candy)
+		if not await _w(1.5):
+			return
+		_held = true
+	# 3) primer plano de la figura que mira a Juli
+	var fp: Vector3 = _fig.global_position + Vector3(0, 1.9, 0)
+	var dj := to_j.normalized()
+	var tw3 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw3.tween_property(self, "cam_pos", fp + dj * 5.5 + Vector3(1.2, -0.8, 0), 2.0)
+	tw3.tween_property(self, "cam_target", fp, 2.0)
+	tw3.tween_property(cam, "fov", 48.0, 2.0)
+	if not await _w(2.4):
+		return
+	if not await _say_line("«Esta vez ganaste…»"):
+		return
+	if not await _w(0.7):
+		return
+	if not await _say_line("«…pero regresaré, Juli. Regresaré.»"):
+		return
+	if not await _w(0.8):
+		return
+	if not await _say_line("«No te olvides de Daac.»"):
+		return
+	if not await _w(0.5):
+		return
+	_clear_subtitle()
+	# 4) la nave se eleva; la figura suelta a Candy y cae suavemente
+	create_tween().tween_property(cam, "fov", 62.0, 1.0)
+	var tw4 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw4.tween_property(ship, "global_position", hover + Vector3(0, 12, 0), 5.5)
+	tw4.tween_property(self, "cam_pos", dest + Vector3(8, 4.0, 12), 5.5)
+	cam_follow = _fig
+	if not await _w(3.0):
+		return
+	_held = false
+	var land := Vector3(pp.x, 0, pp.z).lerp(Vector3(dest.x, 0, dest.z), 0.55)
+	land.y = _ground(land.x, land.z) + 0.15
+	if candy != null:
+		candy.rotation.z = 0.0
+		var tw5 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw5.tween_property(candy, "global_position", land, 3.4)
+		_sparkle_trail(candy, 3.4)
+	if not await _w(2.5):
+		return
+	cam_follow = candy
+	if not await _w(1.0):
+		return
+	if candy != null:
+		_poof(land + Vector3(0, 0.2, 0))
+		s._burst(land + Vector3(0, 0.5, 0), Color(1.0, 0.85, 0.4))
+	# 5) la nave sigue subiendo y se pierde en el cielo
+	cam_follow = null
+	var away := ship.global_position + Vector3(70, 170, -110)
+	var tw6 := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw6.tween_property(ship, "global_position", away, 6.5)
+	tw6.tween_property(self, "cam_target", away, 6.5)
+	tw6.tween_property(self, "cam_pos", land + Vector3(-6, 1.8, 8), 2.5)
+	if not await _w(6.6):
+		return
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	_fig = null
+	lights_blink.clear()
+	thrusters.clear()
+	# 6) vuelve la cámara a Juli: Candy la reconoce y corre hacia ella
+	var jp: Vector3 = s.player.global_position
+	var mid := jp.lerp(land, 0.5)
+	var side := Vector3(-(land.z - jp.z), 0, land.x - jp.x).normalized()
+	var tw7 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw7.tween_property(self, "cam_pos", mid + side * 6.0 + Vector3(0, 1.8, 0), 1.6)
+	tw7.tween_property(self, "cam_target", mid + Vector3(0, 0.9, 0), 1.6)
+	if candy != null:
+		var dl: Vector3 = land - jp
+		s.player.model.rotation.y = atan2(-dl.x, -dl.z)
+		candy.set_physics_process(true)
+		candy.process_mode = Node.PROCESS_MODE_INHERIT
+		candy.rotation.z = 0.0
+		candy.velocity = Vector3.ZERO
+		candy.velocity.y = 4.0
+	if not await _w(1.2):
+		return
+	if candy != null:
+		candy.set_stay(false)
+		var guard := 0.0
+		while guard < 6.0 and candy.global_position.distance_to(s.player.global_position) > 2.0:
+			candy.velocity.y = maxf(candy.velocity.y, 0.0)
+			if candy.is_on_floor() and fmod(guard, 0.9) < 0.1:
+				candy.velocity.y = 3.2
+			if not await _w(0.1):
+				return
+			guard += 0.1
+		# alegría: saltitos y corazones
+		for i in range(2):
+			if candy.is_on_floor():
+				candy.velocity.y = 4.6
+			_hearts(candy.global_position + Vector3(0, 1.0, 0))
+			if not await _w(0.7):
+				return
+	# 7) misión terminada
+	complete_rescue()
+	_hearts(s.player.global_position + Vector3(0, 1.6, 0))
+	_banner("¡Candy ha regresado!")
+	if not await _w(3.6):
+		return
+	_end_farewell()
+
+
+func _abort_farewell() -> void:
+	_fw_abort = true
+	if state != RESCUED:
+		complete_rescue()
+	_end_farewell()
+
+
+func _end_farewell() -> void:
+	_fw_abort = true
+	_held = false
+	cam_on = false
+	cam_follow = null
+	if bars != null:
+		bars.queue_free()
+		bars = null
+	_sub = null
+	if cam != null:
+		cam.queue_free()
+		cam = null
+	if _prev_cam != null and is_instance_valid(_prev_cam):
+		_prev_cam.make_current()
+	if ship != null:
+		ship.queue_free()
+		ship = null
+	_fig = null
+	lights_blink.clear()
+	thrusters.clear()
+	var c = s.level.get("candy")
+	if c != null:
+		c.visible = true
+		c.process_mode = Node.PROCESS_MODE_INHERIT
+		c.set_physics_process(true)
+		c.set_stay(false)
+		c.rotation.z = 0.0
+	create_tween().tween_property(s.weather, "cinematic", 0.0, 2.5)
+	s.player.control_enabled = true
+	s.level.touch.show_controls()
+	s.level._busy = false
+	running = false
+	_farewell = false
+
+
+## Figura misteriosa: capa y capucha completamente cerradas, sin rostro (el hueco de la capucha es oscuridad).
+func _build_figure() -> void:
+	var f := Node3D.new()
+	f.position = Vector3(0, -2.9, 0)
+	ship.add_child(f)
+	_fig = f
+	var cl := Color(0.13, 0.10, 0.22)
+	var cl2 := Color(0.08, 0.06, 0.15)
+	var b := LP.Builder.new(true)
+	b.add(LP.box(Vector3(1.2, 1.5, 0.85)), LP.xf(Vector3(0, 0.75, 0)), cl)
+	b.add(LP.box(Vector3(0.95, 0.9, 0.65)), LP.xf(Vector3(0, 1.85, 0)), cl)
+	b.add(LP.box(Vector3(1.4, 0.45, 0.8)), LP.xf(Vector3(0, 2.25, 0)), cl2)
+	b.add(LP.box(Vector3(1.3, 2.1, 0.16)), LP.xf(Vector3(0, 1.25, 0.5)), cl2)
+	b.add(LP.box(Vector3(0.8, 0.8, 0.8)), LP.xf(Vector3(0, 2.8, 0)), cl)
+	b.add(LP.box(Vector3(0.9, 0.3, 0.9)), LP.xf(Vector3(0, 3.25, 0.02)), cl2)
+	b.add(LP.box(Vector3(0.55, 0.5, 0.1)), LP.xf(Vector3(0, 2.75, -0.38)), Color(0.01, 0.01, 0.02))
+	for sx in [-1.0, 1.0]:
+		b.add(LP.box(Vector3(0.28, 0.3, 0.95)), LP.xf(Vector3(sx * 0.55, 1.95, -0.55)), cl2)
+	f.add_child(LP.mesh_instance(b.build(), LP.vmat(0.9)))
+	var plat := LP.mesh_instance(LP.box(Vector3(3.2, 0.2, 3.2)), LP.emissive(Color(0.55, 0.85, 1.0), 1.4, true), Vector3(0, -0.1, 0))
+	f.add_child(plat)
+	var gl := OmniLight3D.new()
+	gl.light_color = Color(0.7, 0.5, 1.0)
+	gl.light_energy = 1.6
+	gl.omni_range = 8.0
+	gl.position = Vector3(0, 1.6, -1.5)
+	f.add_child(gl)
+
+
+func _make_subtitle() -> void:
+	_sub = Label.new()
+	_sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_sub.offset_top = -100
+	_sub.offset_bottom = -10
+	_sub.offset_left = 40
+	_sub.offset_right = -40
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sub.add_theme_font_size_override("font_size", 30)
+	_sub.add_theme_color_override("font_color", Color(0.86, 0.72, 1.0))
+	_sub.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.1))
+	_sub.add_theme_constant_override("outline_size", 8)
+	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.add_child(_sub)
+	_voice = AudioStreamPlayer.new()
+	_voice.volume_db = -4.0
+	add_child(_voice)
+	_voice_wav = _voice_stream()
+	_voice.stream = _voice_wav
+
+
+func _clear_subtitle() -> void:
+	if _sub != null:
+		_sub.text = ""
+
+
+## Texto que se escribe letra a letra con una voz grave generada por código.
+func _say_line(text: String) -> bool:
+	if _sub == null:
+		return await _w(1.0)
+	_sub.text = ""
+	for i in range(text.length()):
+		_sub.text = text.substr(0, i + 1)
+		if i % 2 == 0 and _voice != null and text[i] != " ":
+			_voice.pitch_scale = randf_range(0.78, 1.0)
+			_voice.play()
+		if not await _w(0.05):
+			return false
+	return await _w(1.6)
+
+
+func _voice_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.09)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / float(rate)
+		var env := sin(PI * float(i) / float(n))
+		var v := (fposmod(t * 95.0, 1.0) * 2.0 - 1.0) * 0.55 + sin(TAU * 190.0 * t) * 0.3 + sin(TAU * 285.0 * t) * 0.12
+		data.encode_s16(i * 2, int(clampf(v * env, -1.0, 1.0) * 14000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	return w
+
+
+func _sparkle_trail(target: Node3D, life: float) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 24
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 180.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.2
+	p.gravity = Vector3(0, -0.5, 0)
+	var m := LP.box(Vector3(0.09, 0.09, 0.09))
+	m.material = LP.emissive(Color(1.0, 0.9, 0.5), 2.5, true)
+	p.mesh = m
+	p.position = Vector3(0, 0.5, 0)
+	target.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(life + 0.8).timeout.connect(p.queue_free)
+
+
+func _hearts(pos: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.one_shot = true
+	p.amount = 14
+	p.lifetime = 1.4
+	p.explosiveness = 0.9
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 60.0
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0, -0.6, 0)
+	var m := LP.box(Vector3(0.16, 0.16, 0.16))
+	m.material = LP.emissive(Color(1.0, 0.4, 0.62), 2.2, true)
+	p.mesh = m
+	s.level.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(2.5).timeout.connect(p.queue_free)
+
+
+func _banner(text: String) -> void:
+	var cl := CanvasLayer.new()
+	cl.layer = 22
+	add_child(cl)
+	var l := Label.new()
+	l.text = text
+	l.set_anchors_preset(Control.PRESET_CENTER)
+	l.offset_left = -400
+	l.offset_right = 400
+	l.offset_top = -60
+	l.offset_bottom = 60
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 56)
+	l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	l.add_theme_color_override("font_outline_color", Color(0.55, 0.25, 0.4))
+	l.add_theme_constant_override("outline_size", 14)
+	l.pivot_offset = Vector2(400, 60)
+	l.scale = Vector2(0.4, 0.4)
+	l.modulate.a = 0.0
+	cl.add_child(l)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "modulate:a", 1.0, 0.5)
+	tw.tween_property(l, "scale", Vector2(1.0, 1.0), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw2 := create_tween()
+	tw2.tween_interval(2.8)
+	tw2.tween_property(l, "modulate:a", 0.0, 0.7)
+	tw2.tween_callback(cl.queue_free)

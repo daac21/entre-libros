@@ -5,7 +5,7 @@ const Juli3D := preload("res://scripts/world3d/juli_3d.gd")
 
 @export var walk_speed := 3.9
 @export var run_speed := 6.7
-@export var jump_velocity := 6.3
+@export var jump_velocity := 7.2
 @export var gravity := 17.0
 
 var control_enabled := true
@@ -21,6 +21,9 @@ var auto_jump := true      # sube solo los escalones de 1 bloque (se puede desac
 var speed_mods := {}      # multiplicadores de velocidad (agua, hambre...)
 var jump_scale := 1.0
 var _highlighted: Node = null
+var _coyote := 0.0       # margen para saltar justo tras salir del borde
+var _jbuf := 0.0         # el salto se recuerda un instante antes de aterrizar
+var _ledge_cd := 0.0
 
 
 func _ready() -> void:
@@ -94,13 +97,30 @@ func _physics_process(delta: float) -> void:
 		velocity.y = move_toward(velocity.y, vy2, 14.0 * delta)
 	elif not is_on_floor():
 		velocity.y -= gravity * delta
-	elif control_enabled and not flying and not swim and Input.is_action_just_pressed("jump"):
+	if control_enabled and Input.is_action_just_pressed("jump"):
+		_jbuf = 0.14
+	else:
+		_jbuf = maxf(0.0, _jbuf - delta)
+	if is_on_floor():
+		_coyote = 0.12
+	else:
+		_coyote = maxf(0.0, _coyote - delta)
+	if not flying and not swim and control_enabled and _jbuf > 0.0 and (is_on_floor() or _coyote > 0.0) and velocity.y <= 0.5:
 		# contra una pared (p. ej. dentro de un hoyo) el salto es más fuerte para poder salir
 		velocity.y = jump_velocity * jump_scale * (1.45 if is_on_wall() else 1.0)
+		_jbuf = 0.0
+		_coyote = 0.0
 	if not flying and not swim and auto_jump and (touch == null or touch.auto_jump) and control_enabled and is_on_floor() and speed > 0.0 and dir.length() > 0.1:
 		var stp := dir.normalized() * 0.45
 		if test_move(global_transform, stp) and not test_move(global_transform.translated(Vector3(0, 1.1, 0)), stp):
 			velocity.y = jump_velocity * 0.95
+	# ayuda en bordes: si el salto se queda corto por poco, Juli se impulsa y sube a la plataforma
+	_ledge_cd = maxf(0.0, _ledge_cd - delta)
+	if not flying and not swim and control_enabled and not is_on_floor() and _ledge_cd <= 0.0 and velocity.y < 1.5 and velocity.y > -6.0 and speed > 0.0 and dir.length() > 0.1:
+		var stp2 := dir.normalized() * 0.5
+		if test_move(global_transform, stp2) and not test_move(global_transform.translated(Vector3(0, 0.6, 0)), stp2):
+			velocity.y = maxf(velocity.y, 4.2)
+			_ledge_cd = 0.35
 	move_and_slide()
 	if speed > 0.0:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-13.0 * delta))
