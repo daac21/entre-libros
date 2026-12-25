@@ -653,21 +653,6 @@ func _build_ui() -> void:
 	sub.offset_top = -92
 	sub.offset_bottom = -44
 	_final_box.add_child(sub)
-	# accesos secundarios (partida guardada y herramientas de desarrollo)
-	_sec_box = HBoxContainer.new()
-	_sec_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_sec_box.offset_left = 22
-	_sec_box.offset_top = -78
-	_sec_box.offset_bottom = -20
-	_sec_box.add_theme_constant_override("separation", 12)
-	_final_box.add_child(_sec_box)
-	var bc := _btn("Continuar partida", 20, false)
-	bc.disabled = not SaveSystem.has_save()
-	bc.pressed.connect(_on_load_save)
-	_sec_box.add_child(bc)
-	var bm := _btn("Menú y herramientas", 20, false)
-	bm.pressed.connect(_on_menu)
-	_sec_box.add_child(bm)
 	# fundido
 	_fade = ColorRect.new()
 	_fade.color = Color(1, 1, 1, 0)

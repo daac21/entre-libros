@@ -264,6 +264,7 @@ func _build() -> void:
 	ia.radius = 3.2
 	ia.prompt_height = _leg_h + bs.y + 0.45
 	ia.set_prompt(_prompt())
+	ia.show_label = false
 	add_child(ia)
 	ia.interacted.connect(_on_interact)
 	hit = ia

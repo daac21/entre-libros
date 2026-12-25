@@ -7,6 +7,7 @@ signal interacted(by)
 @export var prompt_height := 1.6
 
 var enabled := true
+var show_label := true
 var _label: Label3D
 
 
@@ -39,4 +40,4 @@ func set_prompt(t: String) -> void:
 
 func set_highlight(on: bool) -> void:
 	if _label:
-		_label.visible = on and enabled
+		_label.visible = on and enabled and show_label

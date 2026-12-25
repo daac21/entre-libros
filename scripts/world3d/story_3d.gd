@@ -53,6 +53,7 @@ var chest_cell := Vector3i.ZERO
 var chest_set := false
 var map_ui: Node
 var _farewell := false
+var _play_t := 0.0
 var _fw_abort := false
 var _fw_t := 0.0
 var _held := false
@@ -155,6 +156,7 @@ func register_home() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_auto_tick(delta)
 	if not running:
 		_story_tick()
 	if not _kid_applied and not running and s.level.get("candy") != null:
@@ -182,7 +184,8 @@ func _process(delta: float) -> void:
 		# si árboles u otras cosas tapan la toma, la cámara sube hasta ver el objetivo
 		var want := 0.0
 		var space := cam.get_world_3d().direct_space_state
-		for lift in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0]:
+		var lifts: Array = [0.0] if _farewell else [0.0, 3.0, 6.0, 9.0, 12.0, 15.0]
+		for lift in lifts:
 			var q := PhysicsRayQueryParameters3D.create(cam_target, cam_pos + Vector3(0, lift, 0), 1 | 8)
 			want = lift
 			if space.intersect_ray(q).is_empty():
@@ -194,6 +197,20 @@ func _process(delta: float) -> void:
 		if is_instance_valid(l["node"]):
 			var on := fmod(_t * l["rate"] + l["ph"], 1.0) < 0.5
 			l["node"].visible = on
+
+
+# ---------------------------------------------------------------- inicio automático
+## Tras 1 minuto jugando en el mundo 3D empieza solo la captura de Candy.
+func _auto_tick(delta: float) -> void:
+	if state != NONE or running or s == null or s.player == null or s.level == null:
+		return
+	if s.level.get("candy") == null or not s.player.control_enabled or s.panel_open or s.level._busy:
+		return
+	_play_t += delta
+	if _play_t >= 60.0:
+		_play_t = 0.0
+		register_home()
+		_arrival()
 
 
 # ---------------------------------------------------------------- inicio manual
@@ -789,7 +806,6 @@ func complete_rescue() -> void:
 		s._burst(c.global_position + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.4))
 	if s.health != null:
 		s.health.heal(20.0)
-	s._toast("¡Rescataste a Candy! Ya pueden volver a casa")
 
 
 func has_map() -> bool:
@@ -846,7 +862,7 @@ func _do_farewell(dest: Vector3) -> void:
 		candy.set_stay(true)
 		candy.set_physics_process(false)
 	# 1) la nave baja del cielo sobre la ciudadela
-	var hover := dest + Vector3(0, 9.0, 0)
+	var hover := dest + Vector3(0, 12.0, 0)
 	_build_ship(hover + Vector3(0, 45, 0))
 	_build_figure()
 	var to_j := Vector3(pp.x - dest.x, 0, pp.z - dest.z)
@@ -871,10 +887,10 @@ func _do_farewell(dest: Vector3) -> void:
 			return
 		_held = true
 	# 3) primer plano de la figura que mira a Juli
-	var fp: Vector3 = _fig.global_position + Vector3(0, 1.9, 0)
+	var fp: Vector3 = _fig.global_position + Vector3(0, 2.0, 0)
 	var dj := to_j.normalized()
 	var tw3 := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw3.tween_property(self, "cam_pos", fp + dj * 5.5 + Vector3(1.2, -0.8, 0), 2.0)
+	tw3.tween_property(self, "cam_pos", fp + dj * 6.5 + Vector3(0, 0.1, 0), 2.0)
 	tw3.tween_property(self, "cam_target", fp, 2.0)
 	tw3.tween_property(cam, "fov", 48.0, 2.0)
 	if not await _w(2.4):
@@ -968,8 +984,7 @@ func _do_farewell(dest: Vector3) -> void:
 	# 7) misión terminada
 	complete_rescue()
 	_hearts(s.player.global_position + Vector3(0, 1.6, 0))
-	_banner("¡Candy ha regresado!")
-	if not await _w(3.6):
+	if not await _w(1.8):
 		return
 	_end_farewell()
 
@@ -1019,11 +1034,11 @@ func _end_farewell() -> void:
 ## Figura misteriosa: capa y capucha completamente cerradas, sin rostro (el hueco de la capucha es oscuridad).
 func _build_figure() -> void:
 	var f := Node3D.new()
-	f.position = Vector3(0, -2.9, 0)
+	f.position = Vector3(0, -6.4, 0)
 	ship.add_child(f)
 	_fig = f
-	var cl := Color(0.13, 0.10, 0.22)
-	var cl2 := Color(0.08, 0.06, 0.15)
+	var cl := Color(0.22, 0.17, 0.36)
+	var cl2 := Color(0.14, 0.10, 0.25)
 	var b := LP.Builder.new(true)
 	b.add(LP.box(Vector3(1.2, 1.5, 0.85)), LP.xf(Vector3(0, 0.75, 0)), cl)
 	b.add(LP.box(Vector3(0.95, 0.9, 0.65)), LP.xf(Vector3(0, 1.85, 0)), cl)
@@ -1038,11 +1053,25 @@ func _build_figure() -> void:
 	var plat := LP.mesh_instance(LP.box(Vector3(3.2, 0.2, 3.2)), LP.emissive(Color(0.55, 0.85, 1.0), 1.4, true), Vector3(0, -0.1, 0))
 	f.add_child(plat)
 	var gl := OmniLight3D.new()
-	gl.light_color = Color(0.7, 0.5, 1.0)
-	gl.light_energy = 1.6
-	gl.omni_range = 8.0
-	gl.position = Vector3(0, 1.6, -1.5)
+	gl.light_color = Color(0.9, 0.85, 1.0)
+	gl.light_energy = 3.5
+	gl.omni_range = 11.0
+	gl.position = Vector3(0, 2.2, -4.0)
 	f.add_child(gl)
+	# haz que une la nave con la plataforma
+	var beam := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.5
+	bc.bottom_radius = 1.5
+	bc.height = 4.2
+	beam.mesh = bc
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.albedo_color = Color(0.6, 0.85, 1.0, 0.14)
+	beam.material_override = bmat
+	beam.position = Vector3(0, 2.1, 0)
+	f.add_child(beam)
 
 
 func _make_subtitle() -> void:
