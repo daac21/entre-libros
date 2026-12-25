@@ -48,9 +48,14 @@ var _lpage: Node3D
 var _rpage: Node3D
 var _page_idx := 0
 var _busy := false
-var _music_thread: Thread
+var _mobile := false
+var _mbuf := PackedFloat32Array()
+var _mjobs: Array = []
+var _mjob_i := 0
+var _mrate := 8000
 var _music: AudioStreamPlayer
 var _music_ready := false
+var _music_building := false
 
 var _bar_top: ColorRect
 var _bar_bot: ColorRect
@@ -67,16 +72,12 @@ var _sec_box: HBoxContainer
 
 
 func _ready() -> void:
+	_mobile = OS.has_feature("mobile")
 	_rng.seed = 2024
 	_build_world()
 	_build_ui()
 	_start_music()
 	_run_title()
-
-
-func _exit_tree() -> void:
-	if _music_thread != null and _music_thread.is_started():
-		_music_thread.wait_to_finish()
 
 
 func _process(delta: float) -> void:
@@ -96,12 +97,8 @@ func _process(delta: float) -> void:
 	if _cam != null:
 		var sw := Vector3(sin(_t * 0.5) * 0.05, cos(_t * 0.7) * 0.03, 0.0) * _sway
 		_cam.look_at(_cam_target + sw * 4.0, Vector3.UP)
-	if _music_thread != null and _music_thread.is_started() and not _music_thread.is_alive() and not _music_ready:
-		var st = _music_thread.wait_to_finish()
-		_music_ready = true
-		if st is AudioStreamWAV:
-			_music.stream = st
-			_music.play()
+	if _music_building:
+		_music_step()
 
 
 # ───────────────────────── mundo 3D ─────────────────────────
@@ -123,7 +120,7 @@ func _build_world() -> void:
 	env.ambient_light_color = Color(1.0, 0.92, 0.9)
 	env.ambient_light_energy = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
+	env.glow_enabled = not _mobile
 	env.glow_bloom = 0.1
 	env.fog_enabled = true
 	env.fog_light_color = Color(1.0, 0.9, 0.8)
@@ -188,7 +185,8 @@ func _build_room() -> void:
 		_slab(fb, Vector3(wx2, 6.2, -13.85), Vector3(0.14, 8.0, 0.2), Color(0.5, 0.33, 0.22))
 		_slab(fb, Vector3(wx2, 7.0, -13.85), Vector3(3.6, 0.14, 0.2), Color(0.5, 0.33, 0.22))
 	_w.add_child(LP.mesh_instance(fb.build(), LP.vmat(0.8)))
-	for wx3 in [-7.0, 0.0, 7.0]:
+	var wl_list: Array = [0.0] if _mobile else [-7.0, 0.0, 7.0]
+	for wx3 in wl_list:
 		var l := OmniLight3D.new()
 		l.position = Vector3(wx3, 6.0, -11.5)
 		l.light_color = Color(1.0, 0.88, 0.62)
@@ -201,7 +199,7 @@ func _build_room() -> void:
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rm.albedo_color = Color(1.0, 0.92, 0.65, 0.09)
 	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for wx4 in [-7.0, 0.0, 7.0]:
+	for wx4 in ([] if _mobile else [-7.0, 0.0, 7.0]):
 		var rb := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(3.0, 0.05, 15.0)
@@ -216,7 +214,7 @@ func _build_room() -> void:
 func _build_shelves() -> void:
 	var idx := 0
 	for side in [-1.0, 1.0]:
-		for zi in range(6):
+		for zi in range(5 if _mobile else 6):
 			var z := 11.0 - float(zi) * 4.0
 			var b := LP.Builder.new(true)
 			var x0: float = side * 11.2
@@ -225,8 +223,10 @@ func _build_shelves() -> void:
 			for u in range(2):
 				_slab(b, Vector3(x0, 5.6, z - 1.9 + float(u) * 3.8), Vector3(1.2, 11.2, 0.12), wood)
 			_slab(b, Vector3(x0, 11.2, z), Vector3(1.3, 0.14, 3.9), wood)
-			for r in range(9):
-				var y := 0.2 + float(r) * 1.22
+			var rows := 7 if _mobile else 9
+			var rstep := 11.0 / float(rows)
+			for r in range(rows):
+				var y := 0.2 + float(r) * rstep
 				_slab(b, Vector3(x0, y, z), Vector3(1.2, 0.1, 3.8), wood)
 				var zz := z - 1.8
 				while zz < z + 1.8:
@@ -275,7 +275,8 @@ func _build_furniture() -> void:
 		var ry := 0.5 + float(i) * 0.65
 		b.add(LP.box(Vector3(0.08, 0.08, 0.8)), LP.xf(Vector3(10.65 - ry * 0.105, ry, 2.0)), wood.lightened(0.1))
 	_w.add_child(LP.mesh_instance(b.build(), LP.vmat(0.85)))
-	for lp in [Vector3(-6.6, 1.9, -4.0), Vector3(-5.6, 1.7, 4.6), Vector3(7.4, 1.7, 4.6)]:
+	var lamps: Array = [Vector3(-6.6, 1.9, -4.0)] if _mobile else [Vector3(-6.6, 1.9, -4.0), Vector3(-5.6, 1.7, 4.6), Vector3(7.4, 1.7, 4.6)]
+	for lp in lamps:
 		var l := OmniLight3D.new()
 		l.position = lp
 		l.light_color = Color(1.0, 0.82, 0.5)
@@ -340,7 +341,7 @@ func _build_hero_book() -> void:
 	_w.add_child(_book_light)
 	var sp := CPUParticles3D.new()
 	sp.position = Vector3(0, 1.45, -6.0)
-	sp.amount = 60
+	sp.amount = 30 if _mobile else 60
 	sp.lifetime = 3.5
 	sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	sp.emission_box_extents = Vector3(1.0, 0.05, 0.5)
@@ -386,7 +387,8 @@ func _build_flowers() -> void:
 
 
 func _build_floating_books() -> void:
-	for i in range(14):
+	var nfb := 8 if _mobile else 14
+	for i in range(nfb):
 		var n := Node3D.new()
 		var b := LP.Builder.new(true)
 		var col := _col_pastel(i * 3 + 1)
@@ -400,7 +402,7 @@ func _build_floating_books() -> void:
 		b2.add(LP.box(Vector3(0.7, 0.08, 0.95)), LP.xf(Vector3(0.38, 0.0, 0)), col.lightened(0.15))
 		b2.add(LP.box(Vector3(0.6, 0.05, 0.85)), LP.xf(Vector3(0.38, 0.06, 0)), Color(0.99, 0.96, 0.88))
 		flap.add_child(LP.mesh_instance(b2.build(), LP.vmat(0.7)))
-		var a := float(i) / 14.0 * TAU
+		var a := float(i) / float(nfb) * TAU
 		var rr := 3.0 + float(i % 4) * 1.6
 		_floaters.append({"n": n, "flap": flap, "x": cos(a) * rr, "y": 3.0 + float(i % 5) * 1.3, "z": -3.0 + sin(a) * rr * 0.8, "ph": float(i) * 0.9})
 
@@ -438,7 +440,7 @@ func _build_animals() -> void:
 
 func _build_butterflies() -> void:
 	var cols := [Color(1, 1, 1), Color(1.0, 0.65, 0.85), Color(1.0, 0.9, 0.4), Color(0.7, 0.85, 1.0)]
-	for i in range(8):
+	for i in range(4 if _mobile else 8):
 		var n := Node3D.new()
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = cols[i % cols.size()]
@@ -475,7 +477,7 @@ func _fly(bf: Dictionary, delta: float) -> void:
 func _build_particles() -> void:
 	var p := CPUParticles3D.new()
 	p.position = Vector3(0, 5.0, 0)
-	p.amount = 90
+	p.amount = 40 if _mobile else 90
 	p.lifetime = 8.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(10.0, 5.0, 12.0)
@@ -490,7 +492,7 @@ func _build_particles() -> void:
 	_w.add_child(p)
 	var p2 := CPUParticles3D.new()
 	p2.position = Vector3(0, 0.5, -6.0)
-	p2.amount = 40
+	p2.amount = 20 if _mobile else 40
 	p2.lifetime = 4.0
 	p2.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p2.emission_sphere_radius = 3.0
@@ -508,6 +510,8 @@ func _build_particles() -> void:
 # ───────────────────────── interfaz ─────────────────────────
 
 func _font() -> Font:
+	if _mobile:
+		return ThemeDB.fallback_font
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Palatino", "Times New Roman", "serif"])
 	return f
@@ -839,44 +843,52 @@ func _start_music() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = -9.0
 	add_child(_music)
-	_music_thread = Thread.new()
-	_music_thread.start(_make_music)
-
-
-## Pieza instrumental suave (la menor – fa – do – sol): pad, arpegio de campanitas y melodía. Se genera en un hilo.
-func _make_music() -> AudioStreamWAV:
-	var rate := 11025
 	var chord_len := 4.0
-	var n := int(rate * chord_len * 4.0)
-	var buf := PackedFloat32Array()
-	buf.resize(n)
+	_mbuf.resize(int(float(_mrate) * chord_len * 4.0))
 	var chords := [[57, 64, 69, 72, 76], [53, 60, 65, 69, 72], [48, 55, 60, 64, 67], [55, 62, 67, 71, 74]]
 	var mel := [[76, 72], [72, 69], [76, 79], [74, 71]]
 	for ci in range(4):
 		var ch: Array = chords[ci]
 		var t0 := float(ci) * chord_len
-		# pad
 		for note in ch:
 			var f := 440.0 * pow(2.0, (float(note) - 69.0 - 12.0) / 12.0)
-			_add_tone(buf, rate, t0, chord_len + 0.5, f, 0.035, 0.0, true)
-		# arpegio
+			_mjobs.append([t0, chord_len + 0.5, f, 0.035, 0.0, true])
 		for k in range(8):
 			var note2: int = int(ch[(k if k < 5 else 8 - k) % ch.size()]) + 12
 			var f2 := 440.0 * pow(2.0, (float(note2) - 69.0) / 12.0)
-			_add_tone(buf, rate, t0 + float(k) * 0.5, 1.6, f2, 0.07, 2.4, false)
-		# melodía
+			_mjobs.append([t0 + float(k) * 0.5, 1.6, f2, 0.07, 2.4, false])
 		var ml: Array = mel[ci]
 		for k in range(2):
 			var f3 := 440.0 * pow(2.0, (float(ml[k]) - 69.0) / 12.0)
-			_add_tone(buf, rate, t0 + float(k) * 2.0, 2.4, f3, 0.09, 1.2, false)
+			_mjobs.append([t0 + float(k) * 2.0, 2.4, f3, 0.09, 1.2, false])
+	_mjob_i = 0
+	_music_building = true
+
+
+## La música se construye por trocitos (unos milisegundos por cuadro) para no congelar el móvil.
+func _music_step() -> void:
+	var t_end := Time.get_ticks_usec() + 5000
+	while _mjob_i < _mjobs.size() and Time.get_ticks_usec() < t_end:
+		var j: Array = _mjobs[_mjob_i]
+		_add_tone(float(j[0]), float(j[1]), float(j[2]), float(j[3]), float(j[4]), bool(j[5]))
+		_mjob_i += 1
+	if _mjob_i >= _mjobs.size():
+		_music_building = false
+		_music_ready = true
+		_music.stream = _finish_music()
+		_music.play()
+
+
+func _finish_music() -> AudioStreamWAV:
+	var n := _mbuf.size()
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	for i in range(n):
-		var fade := minf(1.0, minf(float(i), float(n - i)) / 600.0)
-		data.encode_s16(i * 2, int(clampf(buf[i] * fade, -1.0, 1.0) * 24000.0))
+		var fade := minf(1.0, minf(float(i), float(n - i)) / 400.0)
+		data.encode_s16(i * 2, int(clampf(_mbuf[i] * fade, -1.0, 1.0) * 24000.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
+	w.mix_rate = _mrate
 	w.stereo = false
 	w.data = data
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -885,13 +897,12 @@ func _make_music() -> AudioStreamWAV:
 	return w
 
 
-func _add_tone(buf: PackedFloat32Array, rate: int, start: float, dur: float, freq: float, amp: float, decay: float, pad: bool) -> void:
-	var i0 := int(start * float(rate))
-	var cnt := int(dur * float(rate))
-	var total := buf.size()
+func _add_tone(start: float, dur: float, freq: float, amp: float, decay: float, pad: bool) -> void:
+	var i0 := int(start * float(_mrate))
+	var cnt := int(dur * float(_mrate))
+	var total := _mbuf.size()
 	for i in range(cnt):
-		var idx := (i0 + i) % total
-		var t := float(i) / float(rate)
+		var t := float(i) / float(_mrate)
 		var env := 0.0
 		if pad:
 			env = minf(t / 1.0, 1.0) * minf((dur - t) / 0.8, 1.0)
@@ -899,8 +910,8 @@ func _add_tone(buf: PackedFloat32Array, rate: int, start: float, dur: float, fre
 			env = exp(-decay * t) * minf(t / 0.01, 1.0)
 		if env <= 0.0:
 			continue
-		var v := sin(TAU * freq * t) + 0.35 * sin(TAU * freq * 2.0 * t) + 0.12 * sin(TAU * freq * 3.0 * t)
-		buf[idx] += v * env * amp
+		var v := sin(TAU * freq * t) + 0.35 * sin(TAU * freq * 2.0 * t)
+		_mbuf[(i0 + i) % total] += v * env * amp
 
 
 # ───────────────────────── libro (marco de páginas) ─────────────────────────
